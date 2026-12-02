@@ -119,33 +119,40 @@ public final class VersionTransformer {
     }
 
     private static boolean world(MethodNode method) {
-        boolean collect = false, draw = false;
+        var collectPoints = new java.util.ArrayList<AbstractInsnNode>();
+        var drawPoints = new java.util.ArrayList<AbstractInsnNode>();
         for (AbstractInsnNode node : method.instructions.toArray()) {
             if (!(node instanceof MethodInsnNode invoke)) continue;
             if (invoke.owner.equals("net/minecraft/client/renderer/feature/FeatureRenderDispatcher")
                     && invoke.name.equals("prepareFrame")) {
-                method.instructions.insertBefore(node, worldCall(0));
-                collect = true;
+                collectPoints.add(node);
             }
             if (invoke.owner.equals("org/joml/Matrix4fStack") && invoke.name.equals("popMatrix")) {
-                method.instructions.insertBefore(node, worldCall(1));
-                draw = true;
+                drawPoints.add(node);
             }
         }
-        return collect && draw;
+        if (collectPoints.isEmpty() || drawPoints.isEmpty()) return false;
+        for (AbstractInsnNode point : collectPoints)
+            method.instructions.insertBefore(point, worldCall(0));
+        for (AbstractInsnNode point : drawPoints)
+            method.instructions.insertBefore(point, worldCall(1));
+        return true;
     }
 
     private static boolean chamsFrame(MethodNode method, String id) {
-        method.instructions.insert(hook(id + ".begin", -1));
+        AbstractInsnNode endPoint = null;
         for (AbstractInsnNode node : method.instructions.toArray()) {
             if (node instanceof MethodInsnNode invoke
                     && invoke.owner.equals("com/mojang/blaze3d/framegraph/FrameGraphBuilder")
                     && invoke.name.equals("execute")) {
-                method.instructions.insert(node, hook(id + ".end", -1));
-                return true;
+                endPoint = node;
+                break;
             }
         }
-        return false;
+        if (endPoint == null) return false;
+        method.instructions.insert(hook(id + ".begin", -1));
+        method.instructions.insert(endPoint, hook(id + ".end", -1));
+        return true;
     }
 
     private static boolean markItems(MethodNode method, String id) {

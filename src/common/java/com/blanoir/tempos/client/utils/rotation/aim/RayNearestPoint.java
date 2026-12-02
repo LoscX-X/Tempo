@@ -1,6 +1,7 @@
 package com.blanoir.tempos.client.utils.rotation.aim;
 
 import com.blanoir.tempos.client.utils.entity.EntityDistance;
+import com.blanoir.tempos.client.utils.math.BoxGeometry;
 
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -21,9 +22,17 @@ public final class RayNearestPoint {
             double first = (low * 2.0D + high) / 3.0D;
             double second = (low + high * 2.0D) / 3.0D;
             double firstDistance =
-                    EntityDistance.squaredToBox(eye.add(direction.scale(first)), box);
+                    BoxGeometry.squaredDistanceToBox(
+                            eye.x + direction.x * first,
+                            eye.y + direction.y * first,
+                            eye.z + direction.z * first,
+                            box);
             double secondDistance =
-                    EntityDistance.squaredToBox(eye.add(direction.scale(second)), box);
+                    BoxGeometry.squaredDistanceToBox(
+                            eye.x + direction.x * second,
+                            eye.y + direction.y * second,
+                            eye.z + direction.z * second,
+                            box);
             if (firstDistance <= secondDistance) {
                 high = second;
             } else {

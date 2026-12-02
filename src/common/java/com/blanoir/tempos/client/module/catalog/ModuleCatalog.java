@@ -1,6 +1,7 @@
 package com.blanoir.tempos.client.module.catalog;
 
 import com.blanoir.tempos.client.module.framework.ModuleRegistry;
+import com.blanoir.tempos.client.module.impl.combat.AntiFireball;
 import com.blanoir.tempos.client.module.impl.combat.AutoBlock;
 import com.blanoir.tempos.client.module.impl.combat.AutoClicker;
 import com.blanoir.tempos.client.module.impl.combat.AutoMace;
@@ -16,6 +17,7 @@ import com.blanoir.tempos.client.module.impl.combat.aim.AimAssist;
 import com.blanoir.tempos.client.module.impl.combat.critical.Critical;
 import com.blanoir.tempos.client.module.impl.combat.cushionaura.CushionAura;
 import com.blanoir.tempos.client.module.impl.combat.cushionaura.CusionRun;
+import com.blanoir.tempos.client.module.impl.misc.AntiAFK;
 import com.blanoir.tempos.client.module.impl.misc.AntiNick;
 import com.blanoir.tempos.client.module.impl.misc.ArmorHide;
 import com.blanoir.tempos.client.module.impl.misc.ChatFilter;
@@ -97,6 +99,7 @@ public final class ModuleCatalog {
         ModuleRegistry.add(AutoBlock.INSTANCE.toDescriptor());
         ModuleRegistry.add(AimAssist.INSTANCE.toDescriptor());
         ModuleRegistry.add(TriggerBot.INSTANCE.toDescriptor());
+        ModuleRegistry.add(AntiFireball.INSTANCE.toDescriptor());
         ModuleRegistry.add(Critical.INSTANCE.toDescriptor());
         ModuleRegistry.add(Velocity.INSTANCE.toDescriptor());
         ModuleRegistry.add(Backtrack.INSTANCE.toDescriptor());
@@ -151,6 +154,7 @@ public final class ModuleCatalog {
         ModuleRegistry.add(FastBreak.INSTANCE.toDescriptor());
         ModuleRegistry.add(ChestStealer.INSTANCE.toDescriptor());
         ModuleRegistry.add(LightningTracker.INSTANCE.toDescriptor());
+        ModuleRegistry.add(AntiAFK.INSTANCE.toDescriptor());
         ModuleRegistry.add(ChatFilter.INSTANCE.toDescriptor());
         ModuleRegistry.add(ChatPrefix.INSTANCE.toDescriptor());
         ModuleRegistry.add(OfflinePlayerDetect.INSTANCE.toDescriptor());

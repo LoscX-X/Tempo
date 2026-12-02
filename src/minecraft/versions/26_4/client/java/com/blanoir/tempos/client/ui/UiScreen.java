@@ -20,7 +20,7 @@ public class UiScreen extends WidgetScreen {
     @Override public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {}
 
     @Override public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+        extractRenderState(graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
     }
 
     @Override protected RenderTarget createTarget(int width, int height) {
@@ -44,6 +44,7 @@ public class UiScreen extends WidgetScreen {
         var sampler = RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.NEAREST);
         var resources = new net.minecraft.client.renderer.texture.TextureResources(
                 target.getColorTexture(), target.getColorTextureView(), sampler);
+        // Resource reloads release/recreate this handle; the screen/HUD owns the target itself.
         Minecraft.getInstance().getTextureManager().registerProvider(id, new net.minecraft.client.renderer.texture.ExternalTextureProvider(resources));
     }
 

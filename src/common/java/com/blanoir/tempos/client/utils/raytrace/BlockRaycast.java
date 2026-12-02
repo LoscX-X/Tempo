@@ -69,10 +69,11 @@ public final class BlockRaycast {
         int maxZ = Mth.floor(Math.max(start.z, end.z));
         Vec3 closest = null;
         double closestDistance = Double.POSITIVE_INFINITY;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = minX; x <= maxX; x++) {
             for (int y = minY; y <= maxY; y++) {
                 for (int z = minZ; z <= maxZ; z++) {
-                    BlockPos pos = new BlockPos(x, y, z);
+                    pos.set(x, y, z);
                     if (!currentLevel.getBlockState(pos).is(Blocks.COBWEB)) continue;
                     AABB web = new AABB(x, y, z, x + 1.0D, y + 1.0D, z + 1.0D);
                     if (web.contains(start)) continue;

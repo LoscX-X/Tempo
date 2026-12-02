@@ -133,11 +133,11 @@ final class RenderHooks {
                 break;
             }
         }
-        boolean collectLoaded = false;
-        boolean translucentLoaded = false;
+        AbstractInsnNode collectPoint = null;
+        AbstractInsnNode translucentPoint = null;
         int renderGroupOrdinal = 0;
         for (AbstractInsnNode instruction : method.instructions.toArray()) {
-            if (!collectLoaded
+            if (collectPoint == null
                     && instruction instanceof LdcInsnNode constant
                     && "renderSolidFeatures".equals(constant.cst)) {
                 AbstractInsnNode insertionPoint = constant.getPrevious();
@@ -153,20 +153,21 @@ final class RenderHooks {
                 } else {
                     insertionPoint = constant;
                 }
-                method.instructions.insertBefore(insertionPoint, worldRenderCall(poseStackSlot, 0));
-                collectLoaded = true;
+                collectPoint = insertionPoint;
             }
             if (instruction instanceof MethodInsnNode invocation
                     && invocation.owner.equals(
                             "net/minecraft/client/renderer/chunk/ChunkSectionsToRender")
                     && invocation.name.equals("renderGroup")) {
                 if (renderGroupOrdinal++ == 1) {
-                    method.instructions.insert(instruction, worldRenderCall(poseStackSlot, 1));
-                    translucentLoaded = true;
+                    translucentPoint = instruction;
                 }
             }
         }
-        return collectLoaded && translucentLoaded;
+        if (collectPoint == null || translucentPoint == null) return false;
+        method.instructions.insertBefore(collectPoint, worldRenderCall(poseStackSlot, 0));
+        method.instructions.insert(translucentPoint, worldRenderCall(poseStackSlot, 1));
+        return true;
     }
 
     private static InsnList worldRenderCall(int poseStackSlot, int stage) {

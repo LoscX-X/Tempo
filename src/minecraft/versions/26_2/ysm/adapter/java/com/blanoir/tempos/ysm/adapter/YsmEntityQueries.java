@@ -107,13 +107,13 @@ final class YsmEntityQueries {
                 var biome = level.getBiome(player.blockPosition());
                 var matches =
                         args.stream()
+                                .map(v -> Identifier.tryParse(String.valueOf(v)))
                                 .map(
-                                        v ->
-                                                biome.is(
-                                                        TagKey.create(
-                                                                Registries.BIOME,
-                                                                Identifier.parse(
-                                                                        String.valueOf(v)))));
+                                        id ->
+                                                id != null
+                                                        && biome.is(
+                                                                TagKey.create(
+                                                                        Registries.BIOME, id)));
                 yield name.equals("biome_has_all_tags")
                         ? matches.allMatch(Boolean::booleanValue)
                         : matches.anyMatch(Boolean::booleanValue);
@@ -126,13 +126,13 @@ final class YsmEntityQueries {
                 var matches =
                         args.stream()
                                 .skip(3)
+                                .map(v -> Identifier.tryParse(String.valueOf(v)))
                                 .map(
-                                        v ->
-                                                block.is(
-                                                        TagKey.create(
-                                                                Registries.BLOCK,
-                                                                Identifier.parse(
-                                                                        String.valueOf(v)))));
+                                        id ->
+                                                id != null
+                                                        && block.is(
+                                                                TagKey.create(
+                                                                        Registries.BLOCK, id)));
                 yield name.equals("relative_block_has_all_tags")
                         ? matches.allMatch(Boolean::booleanValue)
                         : matches.anyMatch(Boolean::booleanValue);

@@ -61,7 +61,7 @@ public final class WidgetCanvas {
     }
     public UiFont useFont(float size, boolean light) {
         UiFont previous = face;
-        face = (light ? face.light() : face).atSize(size);
+        face = (light ? font.light() : font).atSize(size == 0 ? previous.size() : size);
         return previous;
     }
     public void restoreFont(UiFont previous) { face = previous; }

@@ -10,21 +10,33 @@ import com.blanoir.tempos.client.manager.rotation.RotationManager;
 import com.blanoir.tempos.client.manager.rotation.SilentPacketRotation;
 import com.blanoir.tempos.client.module.impl.combat.silentaura.*;
 import com.blanoir.tempos.client.lifecycle.ClientReady;
+import com.blanoir.tempos.client.render.animation.Animations;
 import com.blanoir.tempos.client.utils.combat.CombatReach;
 import com.blanoir.tempos.client.utils.render.AnimationPulse;
 import com.blanoir.tempos.client.utils.rotation.Rotation;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 
-/** Legacy use/release/attack/reblock lifecycle; damage feedback owns only the visual swings. */
+/** Legacy use/release/attack/reblock lifecycle with independently triggered visual swings. */
 public final class LegacyBlock {
     private static final BlockingUse USE = new BlockingUse();
-    private static final AnimationPulse BLOCK_HIT = new AnimationPulse(120);
+    private static final AnimationPulse BLOCK_HIT =
+            new AnimationPulse(120, System::nanoTime, Animations::combatSwingSpeed);
     private static final MeleeHitConfirmation HITS = new MeleeHitConfirmation();
+    private static LivingEntity pendingAnimationTarget;
+    private static LocalPlayer visualPlayer;
+    private static ClientLevel visualLevel;
+    private static Object visualConnection;
+    private static int visualSlot = -1;
+    private static Item visualItem;
+    private static boolean visualConfirmedOnly;
     private static int releasedTick = Integer.MIN_VALUE;
     private static int blockedTick = Integer.MIN_VALUE;
     private static int attackReadyTick = Integer.MIN_VALUE;
@@ -35,7 +47,12 @@ public final class LegacyBlock {
 
     public static void init() {
         EventBus.CLIENT_CONTEXT_CHANGED.register("LegacyBlock.context", event -> discard());
-        EventBus.TICK.register("LegacyBlock.tick", event -> refresh(event.client()));
+        EventBus.TICK.register(
+                "LegacyBlock.tick",
+                event -> {
+                    pendingAnimationTarget = null;
+                    refresh(event.client());
+                });
         EventBus.PLAYER_UPDATE.register(
                 "LegacyBlock.block",
                 EventPriority.HIGHEST,
@@ -51,12 +68,44 @@ public final class LegacyBlock {
                             && (USE.owned() || target(event.client()) != null)
                             && !beforeAttack(event.client())) event.cancel();
                 });
+        EventBus.ATTACK_ENTITY_PRE.register(
+                "LegacyBlock.captureAttack",
+                event -> {
+                    Minecraft client = Minecraft.getInstance();
+                    if (client == null || !client.isSameThread() || event.attacker() != client.player)
+                        return;
+                    pendingAnimationTarget = null;
+                    if (refreshVisuals(client) && !SilentAuraConfig.blockConfirmedOnly()
+                            && target(client) != null
+                            && event.target() instanceof LivingEntity attacked
+                            && attacked.isAlive() && !attacked.isRemoved()
+                            && client.level.getEntity(attacked.getId()) == attacked
+                            && CombatReach.within(client, attacked, SilentAuraConfig.blockRange()))
+                        pendingAnimationTarget = attacked;
+                });
+        EventBus.ATTACK_ENTITY_POST.register(
+                "LegacyBlock.afterAttackVisual",
+                event -> {
+                    Minecraft client = Minecraft.getInstance();
+                    if (client == null || !client.isSameThread() || event.attacker() != client.player)
+                        return;
+                    boolean completed = refreshVisuals(client)
+                            && !SilentAuraConfig.blockConfirmedOnly()
+                            && pendingAnimationTarget != null
+                            && event.target() == pendingAnimationTarget;
+                    pendingAnimationTarget = null;
+                    // Eligibility was captured before damage; killing attacks may finish too.
+                    if (completed) BLOCK_HIT.enqueue();
+                });
         EventBus.PACKET_SEND_POST.register(
                 "LegacyBlock.attackSent",
                 event -> {
                     if (!(event.packet() instanceof ServerboundAttackPacket attack)) return;
                     Minecraft client = Minecraft.getInstance();
-                    if (!legacy() || !SilentAuraConfig.blockVisual() || target(client) == null)
+                    if (client == null || !client.isSameThread() || client.getConnection() == null
+                            || event.connection() != client.getConnection().getConnection()
+                            || !refreshVisuals(client) || !SilentAuraConfig.blockConfirmedOnly()
+                            || target(client) == null)
                         return;
                     var attacked = client.level.getEntity(attack.entityId());
                     if (attacked instanceof LivingEntity
@@ -70,10 +119,10 @@ public final class LegacyBlock {
                 event -> {
                     if (!(event.packet() instanceof ClientboundDamageEventPacket damage)) return;
                     Minecraft client = Minecraft.getInstance();
-                    if (legacy()
-                            && SilentAuraConfig.blockVisual()
-                            && canRun(client)
+                    if (client != null && client.isSameThread()
                             && event.listener() == client.getConnection()
+                            && refreshVisuals(client)
+                            && SilentAuraConfig.blockConfirmedOnly()
                             && HITS.confirm(
                                     damage.entityId(),
                                     damage.sourceCauseId(),
@@ -129,6 +178,7 @@ public final class LegacyBlock {
     }
 
     private static boolean refresh(Minecraft client) {
+        refreshVisuals(client);
         boolean legacy = legacy();
         if (lastLegacy != legacy) reset(client);
         lastLegacy = legacy;
@@ -195,7 +245,8 @@ public final class LegacyBlock {
     }
 
     public static boolean shouldRenderBlock(Minecraft client) {
-        // Let confirmed killing blows finish even after the selector loses the dead target.
+        refreshVisuals(client);
+        // Let killing blows finish even after the selector loses the dead target.
         return SilentAuraConfig.blockVisual()
                 && (target(client) != null || legacy() && canRun(client) && BLOCK_HIT.active());
     }
@@ -205,13 +256,48 @@ public final class LegacyBlock {
     }
 
     public static double animationProgress() {
+        if (!refreshVisuals(Minecraft.getInstance())) return 0.0;
         return BLOCK_HIT.active() ? BLOCK_HIT.progress() : 0.0;
     }
 
     public static void reset(Minecraft client) {
+        resetVisuals();
+        resetBlocking(client);
+    }
+
+    private static boolean refreshVisuals(Minecraft client) {
+        if (client == null || !client.isSameThread()) return false;
+        if (!canRun(client) || !SilentAuraConfig.blockVisual()) {
+            resetVisuals();
+            return false;
+        }
+        int selected = client.player.getInventory().getSelectedSlot();
+        Item current = client.player.getMainHandItem().getItem();
+        boolean confirmedOnly = SilentAuraConfig.blockConfirmedOnly();
+        if (visualPlayer != client.player || visualLevel != client.level
+                || visualConnection != client.getConnection() || visualSlot != selected
+                || visualItem != current || visualConfirmedOnly != confirmedOnly) {
+            resetVisuals();
+            visualPlayer = client.player;
+            visualLevel = client.level;
+            visualConnection = client.getConnection();
+            visualSlot = selected;
+            visualItem = current;
+            visualConfirmedOnly = confirmedOnly;
+        }
+        return true;
+    }
+
+    /** Clears feedback state without changing native sword use/release timing. */
+    public static void resetVisuals() {
         BLOCK_HIT.reset();
         HITS.reset();
-        resetBlocking(client);
+        pendingAnimationTarget = null;
+        visualPlayer = null;
+        visualLevel = null;
+        visualConnection = null;
+        visualSlot = -1;
+        visualItem = null;
     }
 
     public static void suspend() {
@@ -225,8 +311,7 @@ public final class LegacyBlock {
 
     private static void discard() {
         USE.discard();
-        BLOCK_HIT.reset();
-        HITS.reset();
+        resetVisuals();
         releasedTick = Integer.MIN_VALUE;
         blockedTick = attackReadyTick = reblockTick = Integer.MIN_VALUE;
     }

@@ -9,6 +9,7 @@ import com.blanoir.tempos.client.manager.targeting.Targeting;
 import com.blanoir.tempos.client.module.framework.ModuleModel;
 import com.blanoir.tempos.client.module.framework.SettingFactory;
 import com.blanoir.tempos.client.module.impl.combat.SilentAura;
+import com.blanoir.tempos.client.module.impl.combat.silentaura.legacy.LegacyBlock;
 import com.blanoir.tempos.client.utils.prediction.MotionPrediction;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -27,6 +28,8 @@ public final class SilentAuraConfig {
             bool("silentaura.requireLeftClick", true);
     private static final BooleanSetting BLOCK = bool("silentaura.block", true);
     private static final BooleanSetting BLOCK_VISUAL = bool("silentaura.block.visual", true);
+    private static final BooleanSetting BLOCK_CONFIRMED_ONLY =
+            bool("silentaura.block.confirmedOnly", false);
     private static final DoubleSetting BLOCK_RANGE =
             decimal("silentaura.block.range", 4.5D, 1D, 8D);
     private static final ModeSetting<CombatMode> COMBAT_MODE =
@@ -184,6 +187,16 @@ public final class SilentAuraConfig {
                                 return 1;
                             })
                     .visibleWhen(() -> block() && legacyCombat()),
+            BLOCK_CONFIRMED_ONLY
+                    .describe(
+                            "block_confirmed_only",
+                            "Confirmed hits only",
+                            (client, value) -> {
+                                BLOCK_CONFIRMED_ONLY.set(value);
+                                LegacyBlock.resetVisuals();
+                                return 1;
+                            })
+                    .visibleWhen(() -> legacyCombat() && block() && blockVisual()),
             BLOCK_RANGE
                     .describe(
                             "block_range",
@@ -452,6 +465,10 @@ public final class SilentAuraConfig {
 
     public static boolean blockVisual() {
         return BLOCK_VISUAL.get();
+    }
+
+    public static boolean blockConfirmedOnly() {
+        return BLOCK_CONFIRMED_ONLY.get();
     }
 
     public static double blockRange() {

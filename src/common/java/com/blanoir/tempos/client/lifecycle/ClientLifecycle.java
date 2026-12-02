@@ -14,6 +14,7 @@ import com.blanoir.tempos.client.manager.rotation.SilentPacketRotation;
 import com.blanoir.tempos.client.manager.time.TimerManager;
 import com.blanoir.tempos.client.module.catalog.ModuleCatalog;
 import com.blanoir.tempos.client.module.framework.ModuleRegistry;
+import com.blanoir.tempos.client.module.impl.combat.AntiFireball;
 import com.blanoir.tempos.client.module.impl.combat.AutoBlock;
 import com.blanoir.tempos.client.module.impl.combat.AutoClicker;
 import com.blanoir.tempos.client.module.impl.combat.AutoMace;
@@ -31,6 +32,7 @@ import com.blanoir.tempos.client.module.impl.combat.cushionaura.CushionAura;
 import com.blanoir.tempos.client.module.impl.combat.cushionaura.CusionRun;
 import com.blanoir.tempos.client.module.impl.combat.silentaura.SilentAuraBlock;
 import com.blanoir.tempos.client.module.impl.combat.silentaura.SilentAuraRuntime;
+import com.blanoir.tempos.client.module.impl.misc.AntiAFK;
 import com.blanoir.tempos.client.module.impl.misc.AntiNick;
 import com.blanoir.tempos.client.module.impl.misc.CheckPremium;
 import com.blanoir.tempos.client.module.impl.misc.FreeLook;
@@ -192,6 +194,8 @@ final class ClientLifecycle {
         AutoWeb.INSTANCE.registerEvents();
         BlockIn.INSTANCE.registerEvents();
         FakeLag.INSTANCE.registerEvents();
+        AntiFireball.INSTANCE.registerEvents();
+        AntiAFK.INSTANCE.registerEvents();
         ConfigProfiles.initialize();
     }
 
@@ -247,6 +251,8 @@ final class ClientLifecycle {
                 () -> FakeLag.INSTANCE.discardPending(),
                 () -> CushionAura.INSTANCE.shutdown(client),
                 () -> CusionRun.INSTANCE.shutdown(client),
+                () -> AntiFireball.INSTANCE.reset(client),
+                () -> AntiAFK.INSTANCE.reset(client),
                 () -> RotationManager.reset(),
                 () -> Freecam.INSTANCE.reset(client),
                 () -> FreeLook.INSTANCE.reset(client),

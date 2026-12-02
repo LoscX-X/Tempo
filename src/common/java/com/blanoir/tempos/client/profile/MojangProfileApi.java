@@ -20,7 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletionException;
 
 /** Synchronous endpoint transport and response decoding; owns no task scheduling. */
-public final class MojangProfileApi {
+public final class MojangProfileApi implements AutoCloseable {
     private static final URI BULK_PROFILE_LOOKUP_URI =
             URI.create("https://api.minecraftservices.com/minecraft/profile/lookup/bulk/byname");
     private final Gson gson = new Gson();
@@ -47,6 +47,7 @@ public final class MojangProfileApi {
                 throw new IOException("Mojang API HTTP " + response.statusCode());
             }
             JsonObject object = gson.fromJson(response.body(), JsonObject.class);
+            if (object == null) throw new IOException("Mojang API returned an empty profile response");
             String id = stringMember(object, "id");
             String name = stringMember(object, "name");
             return id == null || name == null ? null : new MojangProfile(id, name);
@@ -81,6 +82,7 @@ public final class MojangProfileApi {
             }
 
             JsonArray array = gson.fromJson(response.body(), JsonArray.class);
+            if (array == null) throw new IOException("Mojang API returned an empty batch response");
             Map<String, MojangProfile> profiles = new LinkedHashMap<>();
 
             for (JsonElement element : array) {
@@ -108,5 +110,11 @@ public final class MojangProfileApi {
 
     private static String stringMember(JsonObject object, String member) {
         return JsonFields.nullableString(object, member);
+    }
+
+    /** Cancels owned transport work without waiting on the client or render thread. */
+    @Override
+    public void close() {
+        httpClient.shutdownNow();
     }
 }

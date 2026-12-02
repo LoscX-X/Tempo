@@ -64,10 +64,11 @@ public final class ClosestAimPoints {
                         state.closestFractionY,
                         state.closestFractionZ);
         boolean usableHeld =
-                state.closestAnchorTargetId == target.getId()
+                tick < state.nextClosestAnchorTick
+                        && state.closestAnchorTargetId == target.getId()
                         && eye.distanceToSqr(held) <= trackingRange * trackingRange
                         && LineOfSight.canRayTraceTo(client, eye, held, throughBlocks);
-        if (!usableHeld || tick >= state.nextClosestAnchorTick) {
+        if (!usableHeld) {
             Vec3 closest = ClosestAimPoints.closestTrackingPoint(eye, box);
             state.closestAnchorTargetId = target.getId();
             state.closestFractionX = AimGeometry.fraction(closest.x, box.minX, box.maxX);

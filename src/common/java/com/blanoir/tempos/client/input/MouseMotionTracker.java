@@ -22,6 +22,7 @@ public final class MouseMotionTracker {
     private static double smoothedVelocity;
     private static double smoothedAcceleration;
     private static long lastSampleNanos;
+    private static Motion current = new Motion(0.0D, 0.0D, false);
 
     private MouseMotionTracker() {}
 
@@ -36,7 +37,8 @@ public final class MouseMotionTracker {
         lastSampleNanos = nowNanos;
     }
 
-    public static Motion currentMotion(long nowNanos) {
+    /** Advances smoothing once at the client frame boundary, independently of query count. */
+    public static void advanceFrame(long nowNanos) {
         while (!samples.isEmpty()
                 && nowNanos - samples.peekFirst().timeNanos() > STALE_AFTER_NANOS) {
             samples.removeFirst();
@@ -44,7 +46,8 @@ public final class MouseMotionTracker {
 
         if (samples.isEmpty()) {
             decay();
-            return new Motion(smoothedVelocity, smoothedAcceleration, false);
+            current = new Motion(smoothedVelocity, smoothedAcceleration, false);
+            return;
         }
 
         double velocityX = 0.0D;
@@ -83,7 +86,14 @@ public final class MouseMotionTracker {
         boolean recentlyMoved =
                 nowNanos - lastSampleNanos <= STALE_AFTER_NANOS
                         && (smoothedVelocity > 1.0D || smoothedAcceleration > 100.0D);
-        return new Motion(smoothedVelocity, smoothedAcceleration, recentlyMoved);
+        current = new Motion(smoothedVelocity, smoothedAcceleration, recentlyMoved);
+    }
+
+    /** Reads the current frame estimate without advancing smoothing or idle decay. */
+    public static Motion currentMotion(long nowNanos) {
+        if (current.recentlyMoved() && nowNanos - lastSampleNanos > STALE_AFTER_NANOS)
+            return new Motion(smoothedVelocity, smoothedAcceleration, false);
+        return current;
     }
 
     public static void reset() {
@@ -91,6 +101,7 @@ public final class MouseMotionTracker {
         smoothedVelocity = 0.0D;
         smoothedAcceleration = 0.0D;
         lastSampleNanos = 0L;
+        current = new Motion(0.0D, 0.0D, false);
     }
 
     private static void decay() {

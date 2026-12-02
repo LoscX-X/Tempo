@@ -12,6 +12,8 @@ import net.minecraft.network.chat.MutableComponent;
 public final class ClientChat {
     private static final String ENABLED_KEY = "clientchat.prefixEnabled";
     private static final ThreadLocal<Integer> SILENCE_DEPTH = ThreadLocal.withInitial(() -> 0);
+    private static final java.util.regex.Pattern TOGGLE_NOTICE =
+            java.util.regex.Pattern.compile("[A-Za-z][A-Za-z0-9]* (?:enabled|disabled)\\.");
 
     private ClientChat() {}
 
@@ -64,8 +66,7 @@ public final class ClientChat {
 
     private static boolean isToggleNotice(String message) {
         if (message == null) return false;
-        String normalized = message.toLowerCase(java.util.Locale.ROOT);
-        return normalized.matches(".*\\b(enabled|disabled)\\b.*");
+        return TOGGLE_NOTICE.matcher(message.strip()).matches();
     }
 
     public static void actionBar(Minecraft client, String message) {

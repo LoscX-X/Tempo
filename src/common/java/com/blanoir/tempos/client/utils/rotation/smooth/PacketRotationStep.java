@@ -23,21 +23,16 @@ public final class PacketRotationStep {
             double yawAcceleration,
             double pitchAcceleration,
             boolean limitOverlap) {
-        Rotation result =
-                step(
-                        base,
-                        yawDemand,
-                        pitchDemand,
-                        previousYawStep,
-                        previousPitchStep,
-                        yawAcceleration,
-                        pitchAcceleration,
-                        MAX_YAW_STEP,
-                        MAX_PITCH_STEP);
-        if (!limitOverlap) return result;
-        float yawStep =
-                Math.clamp(result.yaw() - base.yaw(), -OVERLAP_MAX_YAW_STEP, OVERLAP_MAX_YAW_STEP);
-        return new Rotation(base.yaw() + yawStep, result.pitch());
+        return step(
+                base,
+                yawDemand,
+                pitchDemand,
+                previousYawStep,
+                previousPitchStep,
+                yawAcceleration,
+                pitchAcceleration,
+                limitOverlap ? OVERLAP_MAX_YAW_STEP : MAX_YAW_STEP,
+                MAX_PITCH_STEP);
     }
 
     /**

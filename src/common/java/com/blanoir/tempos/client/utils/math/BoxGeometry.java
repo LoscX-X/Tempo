@@ -28,10 +28,15 @@ public final class BoxGeometry {
         if (point == null || box == null) {
             return Double.MAX_VALUE;
         }
-        return point.distanceToSqr(
-                Math.clamp(point.x, box.minX, box.maxX),
-                Math.clamp(point.y, box.minY, box.maxY),
-                Math.clamp(point.z, box.minZ, box.maxZ));
+        return squaredDistanceToBox(point.x, point.y, point.z, box);
+    }
+
+    public static double squaredDistanceToBox(double x, double y, double z, AABB box) {
+        if (box == null) return Double.MAX_VALUE;
+        double dx = Math.clamp(x, box.minX, box.maxX) - x;
+        double dy = Math.clamp(y, box.minY, box.maxY) - y;
+        double dz = Math.clamp(z, box.minZ, box.maxZ) - z;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     public static AABB inset(AABB box, double requestedInset, double maxSizeFraction) {

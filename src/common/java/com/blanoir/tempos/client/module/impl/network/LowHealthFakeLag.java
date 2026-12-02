@@ -91,6 +91,7 @@ final class LowHealthFakeLag extends SubFeature.Switchable<FakeLag> {
                     .build();
 
     private boolean queueing;
+    private boolean flushRequested;
     private boolean episodeStarted;
     private int remainingCycles;
     private long cycleStartedAtMs;
@@ -109,6 +110,14 @@ final class LowHealthFakeLag extends SubFeature.Switchable<FakeLag> {
     }
 
     private void tick(TickEvent event) {
+        try {
+            tickState(event);
+        } finally {
+            flushRequested();
+        }
+    }
+
+    private void tickState(TickEvent event) {
         Minecraft client = event.client();
         synchronized (lock) {
             packets.observeClient(client);
@@ -152,6 +161,14 @@ final class LowHealthFakeLag extends SubFeature.Switchable<FakeLag> {
 
     /** @return true when the caller must cancel the original send. */
     public boolean handleOutgoing(Connection connection, Packet<?> packet) {
+        try {
+            return captureOutgoing(connection, packet);
+        } finally {
+            flushRequested();
+        }
+    }
+
+    private boolean captureOutgoing(Connection connection, Packet<?> packet) {
         if (DelayedValueQueue.isReplaying()) {
             return false;
         }
@@ -159,6 +176,7 @@ final class LowHealthFakeLag extends SubFeature.Switchable<FakeLag> {
         synchronized (lock) {
             packets.observe(connection, Minecraft.getInstance().level);
             if (!enabled.get() || !queueing) {
+                if (!packets.isEmpty()) flushQueueLocked();
                 return false;
             }
 
@@ -180,6 +198,14 @@ final class LowHealthFakeLag extends SubFeature.Switchable<FakeLag> {
     }
 
     public void handleIncoming(Packet<?> packet) {
+        try {
+            receiveState(packet);
+        } finally {
+            flushRequested();
+        }
+    }
+
+    private void receiveState(Packet<?> packet) {
         synchronized (lock) {
             if (LagPacketPolicy.mustDiscardOnIncoming(packet)) packets.discard();
             if (!enabled.get() || (!queueing && packets.isEmpty())) {
@@ -202,6 +228,11 @@ final class LowHealthFakeLag extends SubFeature.Switchable<FakeLag> {
             packets.discard();
             resetAllLocked();
         }
+        flushRequested();
+    }
+
+    void discardPackets() {
+        packets.discard();
     }
 
     boolean isQueueing() {
@@ -232,7 +263,16 @@ final class LowHealthFakeLag extends SubFeature.Switchable<FakeLag> {
     }
 
     private void flushQueueLocked() {
-        packets.flushClient(Minecraft.getInstance());
+        flushRequested = true;
+    }
+
+    private void flushRequested() {
+        boolean flush;
+        synchronized (lock) {
+            flush = flushRequested;
+            flushRequested = false;
+        }
+        if (flush) packets.flushClient(Minecraft.getInstance());
     }
 
     private boolean hasEnemyInActivationRange(Minecraft client) {
@@ -323,45 +363,55 @@ final class LowHealthFakeLag extends SubFeature.Switchable<FakeLag> {
 
     @Override
     public int setActive(Minecraft client, boolean value) {
+        PacketDelayQueue.settlePendingSends(client);
         synchronized (lock) {
             enabled.set(value);
             resetAllLocked();
         }
+        flushRequested();
         return showStatus(client);
     }
 
     public int setCycles(Minecraft client, int min, int max) {
+        PacketDelayQueue.settlePendingSends(client);
         synchronized (lock) {
             cyclesMin.set(Math.min(min, max));
             cyclesMax.set(Math.max(min, max));
             resetAllLocked();
         }
+        flushRequested();
         return showStatus(client);
     }
 
     public int setDelay(Minecraft client, int min, int max) {
+        PacketDelayQueue.settlePendingSends(client);
         synchronized (lock) {
             delayMin.set(Math.min(min, max));
             delayMax.set(Math.max(min, max));
             resetAllLocked();
         }
+        flushRequested();
         return showStatus(client);
     }
 
     public int setRange(Minecraft client, double min, double max) {
+        PacketDelayQueue.settlePendingSends(client);
         synchronized (lock) {
             rangeMin.set(Math.min(min, max));
             rangeMax.set(Math.max(min, max));
             resetAllLocked();
         }
+        flushRequested();
         return showStatus(client);
     }
 
     public int setCooldownSeconds(Minecraft client, double seconds) {
+        PacketDelayQueue.settlePendingSends(client);
         synchronized (lock) {
             cooldownMs.set((int) Math.round(seconds * 1000.0D));
             resetAllLocked();
         }
+        flushRequested();
         return showStatus(client);
     }
 

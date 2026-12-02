@@ -82,8 +82,9 @@ namespace Tempos.WindowsLauncher
             {
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
                     "SELECT CommandLine FROM Win32_Process WHERE ProcessId=" + processId))
+                using (ManagementObjectCollection results = searcher.Get())
                 {
-                    foreach (ManagementObject process in searcher.Get())
+                    foreach (ManagementObject process in results)
                     {
                         using (process)
                         {

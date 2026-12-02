@@ -173,8 +173,6 @@ public final class ModelOverlayRenderer {
                 }
             }
             ModelOverlayMaterials.retainOverlayStyles(usedStyles);
-            if (usedStyles.stream().noneMatch(color -> (color >>> 24) != 0))
-                VisualModelOutline.close();
         }
     }
 

@@ -81,6 +81,10 @@ public final class MojangProfileService implements AutoCloseable {
 
     @Override
     public void close() {
-        tasks.close();
+        try {
+            tasks.close();
+        } finally {
+            api.close();
+        }
     }
 }

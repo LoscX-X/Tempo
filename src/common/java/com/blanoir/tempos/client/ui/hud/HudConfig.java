@@ -24,8 +24,28 @@ final class HudConfig {
         JELLO,
         SIGMA_4_11,
         OPEN_ASTOLFO,
-        REMIX
+        REMIX,
+        ADJUST,
+        ASTRALIS
     }
+
+    enum AdjustColorMode { DEFAULT, RAINBOW, ASTOLFO, RANDOM }
+
+    enum AdjustBorder { FULL, RIGHT, NONE }
+
+    enum AdjustPadding { NORMAL, COMPACT }
+
+    enum AdjustPrimaryMode { PLAIN, RAINBOW }
+
+    enum AdjustSecondaryMode { PLAIN, RAINBOW }
+
+    enum AstralisDisplayMode { DEFAULT, SIMPLE }
+
+    enum AstralisSideLineMode { DEFAULT, FULL }
+
+    enum AstralisFont { PRODUCT_SANS, INTER, SF_PRO, TAHOMA, GEIST, IBM_PLEX_SANS }
+
+    enum AstralisColorMode { CLIENT, PLAIN, GRADIENT }
 
     enum RemixTheme {
         ROUNDED,
@@ -171,6 +191,266 @@ final class HudConfig {
                     .option(TextGuiStyle.SIGMA_4_11, "sigma_4_11")
                     .option(TextGuiStyle.OPEN_ASTOLFO, "open_astolfo")
                     .option(TextGuiStyle.REMIX, "remix")
+                    .option(TextGuiStyle.ADJUST, "adjust")
+                    .option(TextGuiStyle.ASTRALIS, "astralis")
+                    .build();
+
+    static final BooleanSetting ADJUST_ARRAYLIST =
+            new BooleanSetting.Builder()
+                    .name("featurehud.adjust.arraylist")
+                    .defaultValue(true)
+                    .build();
+
+    static final BooleanSetting ADJUST_BACKGROUND =
+            new BooleanSetting.Builder()
+                    .name("featurehud.adjust.background")
+                    .defaultValue(true)
+                    .build();
+
+    static final BooleanSetting ADJUST_SUFFIX =
+            new BooleanSetting.Builder()
+                    .name("featurehud.adjust.suffix")
+                    .defaultValue(true)
+                    .build();
+
+    static final ModeSetting<AdjustColorMode> ADJUST_COLOR_MODE =
+            new ModeSetting.Builder<AdjustColorMode>()
+                    .name("featurehud.adjust.colorMode")
+                    .defaultValue(AdjustColorMode.DEFAULT)
+                    .option(AdjustColorMode.DEFAULT, "default")
+                    .option(AdjustColorMode.RAINBOW, "rainbow")
+                    .option(AdjustColorMode.ASTOLFO, "astolfo")
+                    .option(AdjustColorMode.RANDOM, "random")
+                    .build();
+
+    static final ModeSetting<AdjustBorder> ADJUST_BORDER =
+            new ModeSetting.Builder<AdjustBorder>()
+                    .name("featurehud.adjust.border")
+                    .defaultValue(AdjustBorder.FULL)
+                    .option(AdjustBorder.FULL, "full")
+                    .option(AdjustBorder.RIGHT, "right")
+                    .option(AdjustBorder.NONE, "none")
+                    .build();
+
+    static final ModeSetting<AdjustPadding> ADJUST_PADDING =
+            new ModeSetting.Builder<AdjustPadding>()
+                    .name("featurehud.adjust.padding")
+                    .defaultValue(AdjustPadding.NORMAL)
+                    .option(AdjustPadding.NORMAL, "normal")
+                    .option(AdjustPadding.COMPACT, "compact")
+                    .build();
+
+    static final ModeSetting<AdjustPrimaryMode> ADJUST_PRIMARY_MODE =
+            new ModeSetting.Builder<AdjustPrimaryMode>()
+                    .name("featurehud.adjust.primaryMode")
+                    .defaultValue(AdjustPrimaryMode.PLAIN)
+                    .option(AdjustPrimaryMode.PLAIN, "plain")
+                    .option(AdjustPrimaryMode.RAINBOW, "rainbow")
+                    .build();
+
+    static final StringSetting ADJUST_PRIMARY_COLOR =
+            new StringSetting.Builder()
+                    .name("featurehud.adjust.primaryColor")
+                    .defaultValue("#435ad1")
+                    .build();
+
+    static final BooleanSetting ADJUST_USE_SECONDARY =
+            new BooleanSetting.Builder()
+                    .name("featurehud.adjust.useSecondary")
+                    .defaultValue(false)
+                    .build();
+
+    static final ModeSetting<AdjustSecondaryMode> ADJUST_SECONDARY_MODE =
+            new ModeSetting.Builder<AdjustSecondaryMode>()
+                    .name("featurehud.adjust.secondaryMode")
+                    .defaultValue(AdjustSecondaryMode.PLAIN)
+                    .option(AdjustSecondaryMode.PLAIN, "plain")
+                    .option(AdjustSecondaryMode.RAINBOW, "rainbow")
+                    .build();
+
+    static final StringSetting ADJUST_SECONDARY_COLOR =
+            new StringSetting.Builder()
+                    .name("featurehud.adjust.secondaryColor")
+                    .defaultValue("#9451ab")
+                    .build();
+
+    static final ModeSetting<AstralisDisplayMode> ASTRALIS_DISPLAY_MODE =
+            new ModeSetting.Builder<AstralisDisplayMode>()
+                    .name("featurehud.astralis.displayMode")
+                    .defaultValue(AstralisDisplayMode.DEFAULT)
+                    .option(AstralisDisplayMode.DEFAULT, "default")
+                    .option(AstralisDisplayMode.SIMPLE, "simple")
+                    .build();
+
+    static final BooleanSetting ASTRALIS_LOWER_CASE =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.lowerCase")
+                    .defaultValue(false)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_NO_SPACES =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.noSpaces")
+                    .defaultValue(false)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_BACKGROUND =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.background")
+                    .defaultValue(false)
+                    .build();
+
+    static final DoubleSetting ASTRALIS_RADIUS =
+            new DoubleSetting.Builder()
+                    .name("featurehud.astralis.radius")
+                    .defaultValue(3)
+                    .range(0, 8)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_DYNAMIC_RADIUS =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.dynamicRadius")
+                    .defaultValue(true)
+                    .build();
+
+    static final DoubleSetting ASTRALIS_SPACING =
+            new DoubleSetting.Builder()
+                    .name("featurehud.astralis.spacing")
+                    .defaultValue(0)
+                    .range(0, 10)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_SIDE_LINE =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.sideLine")
+                    .defaultValue(false)
+                    .build();
+
+    static final ModeSetting<AstralisSideLineMode> ASTRALIS_SIDE_LINE_MODE =
+            new ModeSetting.Builder<AstralisSideLineMode>()
+                    .name("featurehud.astralis.sideLineMode")
+                    .defaultValue(AstralisSideLineMode.DEFAULT)
+                    .option(AstralisSideLineMode.DEFAULT, "default")
+                    .option(AstralisSideLineMode.FULL, "full")
+                    .build();
+
+    static final ModeSetting<AstralisFont> ASTRALIS_FONT =
+            new ModeSetting.Builder<AstralisFont>()
+                    .name("featurehud.astralis.font")
+                    .defaultValue(AstralisFont.PRODUCT_SANS)
+                    .option(AstralisFont.PRODUCT_SANS, "product_sans")
+                    .option(AstralisFont.INTER, "inter")
+                    .option(AstralisFont.SF_PRO, "sf_pro")
+                    .option(AstralisFont.TAHOMA, "tahoma")
+                    .option(AstralisFont.GEIST, "geist")
+                    .option(AstralisFont.IBM_PLEX_SANS, "ibm_plex_sans")
+                    .build();
+
+    static final IntSetting ASTRALIS_FONT_SIZE =
+            new IntSetting.Builder()
+                    .name("featurehud.astralis.fontSize")
+                    .defaultValue(10)
+                    .range(6, 18)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_SEMI_BOLD =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.semiBold")
+                    .defaultValue(true)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_HIDE_COMBAT =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.hideCombat")
+                    .defaultValue(false)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_HIDE_PLAYER =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.hidePlayer")
+                    .defaultValue(false)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_HIDE_MOVEMENT =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.hideMovement")
+                    .defaultValue(false)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_HIDE_RENDER =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.hideRender")
+                    .defaultValue(false)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_HIDE_WORLD =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.hideWorld")
+                    .defaultValue(false)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_HIDE_MISC =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.hideMisc")
+                    .defaultValue(false)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_HIDE_NETWORK =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.hideNetwork")
+                    .defaultValue(false)
+                    .build();
+
+    static final BooleanSetting ASTRALIS_HIDE_EXPERIMENT =
+            new BooleanSetting.Builder()
+                    .name("featurehud.astralis.hideExperiment")
+                    .defaultValue(false)
+                    .build();
+
+    static final ModeSetting<AstralisColorMode> ASTRALIS_COLOR_MODE =
+            new ModeSetting.Builder<AstralisColorMode>()
+                    .name("featurehud.astralis.colorMode")
+                    .defaultValue(AstralisColorMode.CLIENT)
+                    .option(AstralisColorMode.CLIENT, "client")
+                    .option(AstralisColorMode.PLAIN, "plain")
+                    .option(AstralisColorMode.GRADIENT, "gradient")
+                    .build();
+
+    static final StringSetting ASTRALIS_COLOR =
+            new StringSetting.Builder()
+                    .name("featurehud.astralis.color")
+                    .defaultValue("#ffffff")
+                    .build();
+
+    static final StringSetting ASTRALIS_GRADIENT_FIRST =
+            new StringSetting.Builder()
+                    .name("featurehud.astralis.gradientFirst")
+                    .defaultValue("#ffffff")
+                    .build();
+
+    static final StringSetting ASTRALIS_GRADIENT_SECOND =
+            new StringSetting.Builder()
+                    .name("featurehud.astralis.gradientSecond")
+                    .defaultValue("#ffffff")
+                    .build();
+
+    static final StringSetting ASTRALIS_CLIENT_FIRST =
+            new StringSetting.Builder()
+                    .name("featurehud.astralis.clientFirst")
+                    .defaultValue("#191970")
+                    .build();
+
+    static final StringSetting ASTRALIS_CLIENT_SECOND =
+            new StringSetting.Builder()
+                    .name("featurehud.astralis.clientSecond")
+                    .defaultValue("#483d8b")
+                    .build();
+
+    static final IntSetting ASTRALIS_BACKGROUND_OPACITY =
+            new IntSetting.Builder()
+                    .name("featurehud.astralis.backgroundOpacity")
+                    .defaultValue(55)
+                    .range(0, 100)
                     .build();
 
     static final ModeSetting<RemixTheme> REMIX_THEME =
@@ -614,6 +894,242 @@ final class HudConfig {
     static boolean isFluxB14Style() {
         return STYLE.get() == TextGuiStyle.FLUX_B14;
     }
+
+    static int setAdjustArraylist(boolean value) {
+        ADJUST_ARRAYLIST.set(value);
+        return 1;
+    }
+
+    static int setAdjustBackground(boolean value) {
+        ADJUST_BACKGROUND.set(value);
+        return 1;
+    }
+
+    static int setAdjustSuffix(boolean value) {
+        ADJUST_SUFFIX.set(value);
+        return 1;
+    }
+
+    static List<String> adjustColorModeOptions() { return ADJUST_COLOR_MODE.optionIds(); }
+
+    static int setAdjustColorMode(String value) {
+        return ADJUST_COLOR_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> adjustBorderOptions() { return ADJUST_BORDER.optionIds(); }
+
+    static int setAdjustBorder(String value) {
+        return ADJUST_BORDER.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> adjustPaddingOptions() { return ADJUST_PADDING.optionIds(); }
+
+    static int setAdjustPadding(String value) {
+        return ADJUST_PADDING.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> adjustPrimaryModeOptions() { return ADJUST_PRIMARY_MODE.optionIds(); }
+
+    static int setAdjustPrimaryMode(String value) {
+        return ADJUST_PRIMARY_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setAdjustPrimaryColor(String value) {
+        if (parseColor(value) == null) return 0;
+        ADJUST_PRIMARY_COLOR.set(normalizeColor(value));
+        return 1;
+    }
+
+    static int setAdjustUseSecondary(boolean value) {
+        ADJUST_USE_SECONDARY.set(value);
+        return 1;
+    }
+
+    static List<String> adjustSecondaryModeOptions() { return ADJUST_SECONDARY_MODE.optionIds(); }
+
+    static int setAdjustSecondaryMode(String value) {
+        return ADJUST_SECONDARY_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setAdjustSecondaryColor(String value) {
+        if (parseColor(value) == null) return 0;
+        ADJUST_SECONDARY_COLOR.set(normalizeColor(value));
+        return 1;
+    }
+
+    static List<String> astralisDisplayModeOptions() { return ASTRALIS_DISPLAY_MODE.optionIds(); }
+
+    static int setAstralisDisplayMode(String value) {
+        return ASTRALIS_DISPLAY_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setAstralisLowerCase(boolean value) {
+        ASTRALIS_LOWER_CASE.set(value);
+        return 1;
+    }
+
+    static int setAstralisNoSpaces(boolean value) {
+        ASTRALIS_NO_SPACES.set(value);
+        return 1;
+    }
+
+    static int setAstralisBackground(boolean value) {
+        ASTRALIS_BACKGROUND.set(value);
+        return 1;
+    }
+
+    static int setAstralisRadius(double value) {
+        ASTRALIS_RADIUS.set(value);
+        return 1;
+    }
+
+    static int setAstralisDynamicRadius(boolean value) {
+        ASTRALIS_DYNAMIC_RADIUS.set(value);
+        return 1;
+    }
+
+    static int setAstralisSpacing(double value) {
+        ASTRALIS_SPACING.set(value);
+        return 1;
+    }
+
+    static int setAstralisSideLine(boolean value) {
+        ASTRALIS_SIDE_LINE.set(value);
+        return 1;
+    }
+
+    static List<String> astralisSideLineModeOptions() { return ASTRALIS_SIDE_LINE_MODE.optionIds(); }
+
+    static int setAstralisSideLineMode(String value) {
+        return ASTRALIS_SIDE_LINE_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> astralisFontOptions() { return ASTRALIS_FONT.optionIds(); }
+
+    static int setAstralisFont(String value) {
+        return ASTRALIS_FONT.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setAstralisFontSize(int value) {
+        ASTRALIS_FONT_SIZE.set(value);
+        return 1;
+    }
+
+    static int setAstralisSemiBold(boolean value) {
+        ASTRALIS_SEMI_BOLD.set(value);
+        return 1;
+    }
+
+    static int setAstralisHideCombat(boolean value) {
+        ASTRALIS_HIDE_COMBAT.set(value);
+        return 1;
+    }
+
+    static int setAstralisHidePlayer(boolean value) {
+        ASTRALIS_HIDE_PLAYER.set(value);
+        return 1;
+    }
+
+    static int setAstralisHideMovement(boolean value) {
+        ASTRALIS_HIDE_MOVEMENT.set(value);
+        return 1;
+    }
+
+    static int setAstralisHideRender(boolean value) {
+        ASTRALIS_HIDE_RENDER.set(value);
+        return 1;
+    }
+
+    static int setAstralisHideWorld(boolean value) {
+        ASTRALIS_HIDE_WORLD.set(value);
+        return 1;
+    }
+
+    static int setAstralisHideMisc(boolean value) {
+        ASTRALIS_HIDE_MISC.set(value);
+        return 1;
+    }
+
+    static int setAstralisHideNetwork(boolean value) {
+        ASTRALIS_HIDE_NETWORK.set(value);
+        return 1;
+    }
+
+    static int setAstralisHideExperiment(boolean value) {
+        ASTRALIS_HIDE_EXPERIMENT.set(value);
+        return 1;
+    }
+
+    static List<String> astralisColorModeOptions() { return ASTRALIS_COLOR_MODE.optionIds(); }
+
+    static int setAstralisColorMode(String value) {
+        return ASTRALIS_COLOR_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setAstralisColor(String value) {
+        if (parseColor(value) == null) return 0;
+        ASTRALIS_COLOR.set(normalizeColor(value));
+        return 1;
+    }
+
+    static int setAstralisGradientFirst(String value) {
+        if (parseColor(value) == null) return 0;
+        ASTRALIS_GRADIENT_FIRST.set(normalizeColor(value));
+        return 1;
+    }
+
+    static int setAstralisGradientSecond(String value) {
+        if (parseColor(value) == null) return 0;
+        ASTRALIS_GRADIENT_SECOND.set(normalizeColor(value));
+        return 1;
+    }
+
+    static int setAstralisClientFirst(String value) {
+        if (parseColor(value) == null) return 0;
+        ASTRALIS_CLIENT_FIRST.set(normalizeColor(value));
+        return 1;
+    }
+
+    static int setAstralisClientSecond(String value) {
+        if (parseColor(value) == null) return 0;
+        ASTRALIS_CLIENT_SECOND.set(normalizeColor(value));
+        return 1;
+    }
+
+    static int setAstralisBackgroundOpacity(int value) {
+        ASTRALIS_BACKGROUND_OPACITY.set(value);
+        return 1;
+    }
+
+    static boolean isAdjustStyle() { return STYLE.get() == TextGuiStyle.ADJUST; }
+
+    static boolean isAdjustList() { return isAdjustStyle() && ADJUST_ARRAYLIST.get(); }
+
+    static boolean isAdjustDefaultColor() { return isAdjustStyle() && ADJUST_COLOR_MODE.get() == AdjustColorMode.DEFAULT; }
+
+    static boolean isAdjustPlainPrimary() { return isAdjustDefaultColor() && ADJUST_PRIMARY_MODE.get() == AdjustPrimaryMode.PLAIN; }
+
+    static boolean isAdjustSecondary() { return isAdjustPlainPrimary() && ADJUST_USE_SECONDARY.get(); }
+
+    static boolean isAdjustPlainSecondary() { return isAdjustSecondary() && ADJUST_SECONDARY_MODE.get() == AdjustSecondaryMode.PLAIN; }
+
+    static boolean isAstralisStyle() { return STYLE.get() == TextGuiStyle.ASTRALIS; }
+
+    static boolean isAstralisDefault() { return isAstralisStyle() && ASTRALIS_DISPLAY_MODE.get() == AstralisDisplayMode.DEFAULT; }
+
+    static boolean isAstralisBackground() { return isAstralisDefault() && ASTRALIS_BACKGROUND.get(); }
+
+    static boolean isAstralisAnyBackground() { return isAstralisStyle() && (!isAstralisDefault() || ASTRALIS_BACKGROUND.get()); }
+
+    static boolean isAstralisSideLine() { return isAstralisDefault() && ASTRALIS_SIDE_LINE.get(); }
+
+    static boolean isAstralisProductSans() { return isAstralisDefault() && ASTRALIS_FONT.get() == AstralisFont.PRODUCT_SANS; }
+
+    static boolean isAstralisPlainColor() { return isAstralisStyle() && ASTRALIS_COLOR_MODE.get() == AstralisColorMode.PLAIN; }
+
+    static boolean isAstralisGradientColor() { return isAstralisStyle() && ASTRALIS_COLOR_MODE.get() == AstralisColorMode.GRADIENT; }
+
+    static boolean isAstralisClientColor() { return isAstralisStyle() && ASTRALIS_COLOR_MODE.get() == AstralisColorMode.CLIENT; }
 
     static boolean isRemixStyle() {
         return STYLE.get() == TextGuiStyle.REMIX;

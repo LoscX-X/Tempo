@@ -11,6 +11,206 @@ import java.util.List;
 public final class HudOptions {
     private HudOptions() {}
 
+    public static int setAdjustArraylist(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAdjustArraylist(value);
+    }
+
+    public static int setAdjustBackground(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAdjustBackground(value);
+    }
+
+    public static int setAdjustSuffix(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAdjustSuffix(value);
+    }
+
+    public static List<String> adjustColorModeOptions() { return HudConfig.adjustColorModeOptions(); }
+
+    public static int setAdjustColorMode(Minecraft ignoredClient, String value) {
+        return HudConfig.setAdjustColorMode(value);
+    }
+
+    public static List<String> adjustBorderOptions() { return HudConfig.adjustBorderOptions(); }
+
+    public static int setAdjustBorder(Minecraft ignoredClient, String value) {
+        return HudConfig.setAdjustBorder(value);
+    }
+
+    public static List<String> adjustPaddingOptions() { return HudConfig.adjustPaddingOptions(); }
+
+    public static int setAdjustPadding(Minecraft ignoredClient, String value) {
+        return HudConfig.setAdjustPadding(value);
+    }
+
+    public static List<String> adjustPrimaryModeOptions() { return HudConfig.adjustPrimaryModeOptions(); }
+
+    public static int setAdjustPrimaryMode(Minecraft ignoredClient, String value) {
+        return HudConfig.setAdjustPrimaryMode(value);
+    }
+
+    public static int setAdjustPrimaryColor(Minecraft ignoredClient, String value) {
+        return HudConfig.setAdjustPrimaryColor(value);
+    }
+
+    public static int setAdjustUseSecondary(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAdjustUseSecondary(value);
+    }
+
+    public static List<String> adjustSecondaryModeOptions() { return HudConfig.adjustSecondaryModeOptions(); }
+
+    public static int setAdjustSecondaryMode(Minecraft ignoredClient, String value) {
+        return HudConfig.setAdjustSecondaryMode(value);
+    }
+
+    public static int setAdjustSecondaryColor(Minecraft ignoredClient, String value) {
+        return HudConfig.setAdjustSecondaryColor(value);
+    }
+
+    public static List<String> astralisDisplayModeOptions() { return HudConfig.astralisDisplayModeOptions(); }
+
+    public static int setAstralisDisplayMode(Minecraft ignoredClient, String value) {
+        return HudConfig.setAstralisDisplayMode(value);
+    }
+
+    public static int setAstralisLowerCase(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisLowerCase(value);
+    }
+
+    public static int setAstralisNoSpaces(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisNoSpaces(value);
+    }
+
+    public static int setAstralisBackground(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisBackground(value);
+    }
+
+    public static int setAstralisRadius(Minecraft ignoredClient, double value) {
+        return HudConfig.setAstralisRadius(value);
+    }
+
+    public static int setAstralisDynamicRadius(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisDynamicRadius(value);
+    }
+
+    public static int setAstralisSpacing(Minecraft ignoredClient, double value) {
+        return HudConfig.setAstralisSpacing(value);
+    }
+
+    public static int setAstralisSideLine(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisSideLine(value);
+    }
+
+    public static List<String> astralisSideLineModeOptions() { return HudConfig.astralisSideLineModeOptions(); }
+
+    public static int setAstralisSideLineMode(Minecraft ignoredClient, String value) {
+        return HudConfig.setAstralisSideLineMode(value);
+    }
+
+    public static List<String> astralisFontOptions() { return HudConfig.astralisFontOptions(); }
+
+    public static int setAstralisFont(Minecraft ignoredClient, String value) {
+        return HudConfig.setAstralisFont(value);
+    }
+
+    public static int setAstralisFontSize(Minecraft ignoredClient, int value) {
+        return HudConfig.setAstralisFontSize(value);
+    }
+
+    public static int setAstralisSemiBold(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisSemiBold(value);
+    }
+
+    public static int setAstralisHideCombat(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisHideCombat(value);
+    }
+
+    public static int setAstralisHidePlayer(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisHidePlayer(value);
+    }
+
+    public static int setAstralisHideMovement(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisHideMovement(value);
+    }
+
+    public static int setAstralisHideRender(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisHideRender(value);
+    }
+
+    public static int setAstralisHideWorld(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisHideWorld(value);
+    }
+
+    public static int setAstralisHideMisc(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisHideMisc(value);
+    }
+
+    public static int setAstralisHideNetwork(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisHideNetwork(value);
+    }
+
+    public static int setAstralisHideExperiment(Minecraft ignoredClient, boolean value) {
+        return HudConfig.setAstralisHideExperiment(value);
+    }
+
+    public static List<String> astralisColorModeOptions() { return HudConfig.astralisColorModeOptions(); }
+
+    public static int setAstralisColorMode(Minecraft ignoredClient, String value) {
+        return HudConfig.setAstralisColorMode(value);
+    }
+
+    public static int setAstralisColor(Minecraft ignoredClient, String value) {
+        return HudConfig.setAstralisColor(value);
+    }
+
+    public static int setAstralisGradientFirst(Minecraft ignoredClient, String value) {
+        return HudConfig.setAstralisGradientFirst(value);
+    }
+
+    public static int setAstralisGradientSecond(Minecraft ignoredClient, String value) {
+        return HudConfig.setAstralisGradientSecond(value);
+    }
+
+    public static int setAstralisClientFirst(Minecraft ignoredClient, String value) {
+        return HudConfig.setAstralisClientFirst(value);
+    }
+
+    public static int setAstralisClientSecond(Minecraft ignoredClient, String value) {
+        return HudConfig.setAstralisClientSecond(value);
+    }
+
+    public static int setAstralisBackgroundOpacity(Minecraft ignoredClient, int value) {
+        return HudConfig.setAstralisBackgroundOpacity(value);
+    }
+
+    public static boolean isAdjustStyle() { return HudConfig.isAdjustStyle(); }
+
+    public static boolean isAdjustList() { return HudConfig.isAdjustList(); }
+
+    public static boolean isAdjustDefaultColor() { return HudConfig.isAdjustDefaultColor(); }
+
+    public static boolean isAdjustPlainPrimary() { return HudConfig.isAdjustPlainPrimary(); }
+
+    public static boolean isAdjustSecondary() { return HudConfig.isAdjustSecondary(); }
+
+    public static boolean isAdjustPlainSecondary() { return HudConfig.isAdjustPlainSecondary(); }
+
+    public static boolean isAstralisStyle() { return HudConfig.isAstralisStyle(); }
+
+    public static boolean isAstralisDefault() { return HudConfig.isAstralisDefault(); }
+
+    public static boolean isAstralisBackground() { return HudConfig.isAstralisBackground(); }
+
+    public static boolean isAstralisAnyBackground() { return HudConfig.isAstralisAnyBackground(); }
+
+    public static boolean isAstralisSideLine() { return HudConfig.isAstralisSideLine(); }
+
+    public static boolean isAstralisProductSans() { return HudConfig.isAstralisProductSans(); }
+
+    public static boolean isAstralisPlainColor() { return HudConfig.isAstralisPlainColor(); }
+
+    public static boolean isAstralisGradientColor() { return HudConfig.isAstralisGradientColor(); }
+
+    public static boolean isAstralisClientColor() { return HudConfig.isAstralisClientColor(); }
+
     public static boolean isRemixStyle() {
         return HudConfig.isRemixStyle();
     }

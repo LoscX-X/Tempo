@@ -1,0 +1,35 @@
+Adjust TextGUI source provenance
+
+Reference: https://github.com/yxzeroo/openadjust
+Commit: 1493a4e73b306d299a4be33782968a52714dc44d
+The reference README identifies Adjust's November 8th build / changelog 99,
+Minecraft 1.8.9. This identifies the reference, not a verified upstream release.
+
+Adapted only ui/hud/toggled/ToggledList, ToggledEntry, ToggledSettings,
+ToggledColor, ToggledBorder, ToggledPadding and the pure color/animation
+formulas reached by that list. Six list settings and five primary/secondary
+palette settings are exposed. Radiance is excluded because the list does not
+consume ColorUtil.themeColor().
+
+Tahoma is rendered from the matching named font's JSON/PNG atlas in the
+OpenAstralis reference, recorded in Astralis-SOURCE-NOTICE.txt. No Adjust
+font engine, native library, bootstrap, script engine, backend service,
+authentication, network client, other HUD widget or original class file is
+included as a Tempos runtime component. The Tempos module registry, Hide
+policy, title/FPS, position, scale and overall opacity remain in use.
+
+The source's 600ms exponential X/Y slides, 8/7.5 unit rows, four color modes,
+Full/Right/None border and 0x46131313 background are adapted. Glyphs use a
+coverage atlas through Tempos's existing painter; original NVG rendering,
+pixel snapping and exact visual equivalence have not been verified in game.
+Holiday/prank global behaviors, script-list synchronization and module-name
+spoofing integrations are excluded.
+
+No repository-wide license file was found at this reference commit. This
+notice records provenance and does not grant rights to the original client
+or fonts. Original source/font licensing remains unverified.
+
+Static extraction/adaptation: 2026-12-02 (Asia/Shanghai).
+Neither reference client was built or run. This task did not compile, build
+or run Tempos, execute repository scripts, or establish that either original
+repository is free of backdoors.

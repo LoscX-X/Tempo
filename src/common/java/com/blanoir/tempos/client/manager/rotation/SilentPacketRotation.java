@@ -86,6 +86,7 @@ public final class SilentPacketRotation {
     private static boolean simulatedUseQueued;
     private static boolean simulatedUseRunning;
     private static boolean simulatedUseCompleted;
+    private static long simulatedUseGeneration;
     private static boolean invokingSimulatedUse;
     private static boolean deferredReset;
     private static Runnable pendingRotation;
@@ -429,6 +430,7 @@ public final class SilentPacketRotation {
     }
 
     private static void invokeSimulatedUse(Minecraft client) {
+        long generation = simulatedUseGeneration;
         boolean previousInvocation = invokingSimulatedUse;
         invokingSimulatedUse = true;
         try {
@@ -436,7 +438,27 @@ public final class SilentPacketRotation {
                     simulatedItemRay, () -> GameAccess.invokeStartUseItem(client));
         } finally {
             invokingSimulatedUse = previousInvocation;
+            if (generation == simulatedUseGeneration
+                    && simulatedUseQueued
+                    && !simulatedUseRunning) {
+                // An input gate may return (or throw) before beginSimulatedUse.
+                // That attempt must not survive as a later right-click.
+                cancelUnstartedUse();
+                if (!USE_LOCK.locked()) {
+                    if (deferredReset) completeDeferredReset();
+                    else ROTATION_LEASE.unpin();
+                    RotationLease.resumePending();
+                }
+            }
         }
+    }
+
+    private static void cancelUnstartedUse() {
+        simulatedUseQueued = false;
+        simulatedUseCompleted = false;
+        simulatedUseHit = null;
+        simulatedItemRay = null;
+        USE_LOCK.finishInvocation();
     }
 
     /** A queued placement alone must never authorize a physical right-click. */
@@ -464,6 +486,7 @@ public final class SilentPacketRotation {
         packetYaw = simulatedUseYaw;
         packetPitch = simulatedUsePitch;
         simulatedUseCompleted = false;
+        simulatedUseGeneration++;
         simulatedUseQueued = true;
         return true;
     }
@@ -665,6 +688,11 @@ public final class SilentPacketRotation {
     public static void reset() {
         pendingRotation = null;
         ROTATION_LEASE.cancelPending();
+        // queueUse may still be waiting for its first invocation. Only a use
+        // already being invoked or sent needs to retain the pinned pair.
+        if (simulatedUseQueued && !simulatedUseRunning && !invokingSimulatedUse) {
+            cancelUnstartedUse();
+        }
         if (USE_LOCK.locked()) {
             deferredReset = true;
             active = false;
@@ -676,6 +704,7 @@ public final class SilentPacketRotation {
             packetPitch = USE_LOCK.pitch();
             return;
         }
+        boolean releasePin = ROTATION_LEASE.pinned();
         active = false;
         holdingRotation = false;
         returnToCamera = false;
@@ -702,6 +731,8 @@ public final class SilentPacketRotation {
         pendingRotation = null;
         USE_LOCK.clear();
         ROTATION_LEASE.release();
+        // Release before unpinning so any continuation sees only the fully reset state.
+        if (releasePin) ROTATION_LEASE.unpin();
     }
 
     /** Context loss/unload cannot wait for a closing packet from the old connection. */

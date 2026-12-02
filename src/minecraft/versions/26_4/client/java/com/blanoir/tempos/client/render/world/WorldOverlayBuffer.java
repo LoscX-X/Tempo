@@ -54,6 +54,7 @@ public final class WorldOverlayBuffer {
             boolean sortQuads) {
         if (mainTarget == null) return;
         var colorView = mainTarget.getColorTextureView();
+        var depthView = mainTarget.getDepthTextureView();
         var format = pipeline.getVertexFormatBinding(0);
         if (colorView == null || format == null) return;
         if (buffer == null) {
@@ -78,10 +79,12 @@ public final class WorldOverlayBuffer {
                         RenderSystem.getDevice()
                                 .createCommandEncoder()
                                 .createRenderPass(
-                                        () -> TemposConfig.MOD_ID + " " + label, net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH,
+                                        () -> TemposConfig.MOD_ID + " " + label,
+                                        depthView == null ? net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY
+                                                : net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH,
                                         colorView,
                                         Optional.empty(),
-                                        mainTarget.getDepthTextureView(),
+                                        depthView,
                                         OptionalDouble.empty())) {
                     pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
                     RenderSystem.bindDefaultUniforms(pass);

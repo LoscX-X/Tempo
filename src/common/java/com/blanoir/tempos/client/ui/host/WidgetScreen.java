@@ -90,32 +90,55 @@ public abstract class WidgetScreen extends Screen implements WidgetCanvas.Native
         scale = nextScale;
         try {
             layer = createTarget(w, h);
-            registerLayer(layer);
             registered = true;
+            registerLayer(layer);
             backend = createBackend();
             face = new UiFont(backend, fontSize(), scale);
             canvas = new WidgetCanvas(paint, theme, face, this);
         } catch (RuntimeException | Error failure) {
-            releaseLayer();
+            try {
+                releaseLayer();
+            } catch (RuntimeException | Error cleanup) {
+                failure.addSuppressed(cleanup);
+            }
             throw failure;
         }
         tree.relayout();
     }
     private void releaseLayer() {
-        if (face != null) face.close();
-        if (backend != null) backend.close();
-        if (layer != null) {
-            if (registered) Minecraft.getInstance().getTextureManager().release(LAYER);
-            else layer.destroyBuffers();
+        Throwable failure = null;
+        try {
+            if (face != null) failure = closeResource(failure, face::close);
+            if (backend != null) failure = closeResource(failure, backend::close);
+            if (layer != null) {
+                try {
+                    if (registered) failure = closeResource(failure,
+                            () -> Minecraft.getInstance().getTextureManager().release(LAYER));
+                } finally {
+                    failure = closeResource(failure, layer::destroyBuffers);
+                }
+            }
+        } finally {
+            registered = false;
+            face = null;
+            backend = null;
+            layer = null;
+            canvas = null;
+            clearNativeContent();
+            paintedRevision = -1;
+            retained = null;
         }
-        registered = false;
-        face = null;
-        backend = null;
-        layer = null;
-        canvas = null;
-        clearNativeContent();
-        paintedRevision = -1;
-        retained = null;
+        if (failure instanceof RuntimeException problem) throw problem;
+        if (failure instanceof Error problem) throw problem;
+    }
+    private static Throwable closeResource(Throwable first, Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException | Error failure) {
+            if (first == null) return failure;
+            first.addSuppressed(failure);
+        }
+        return first;
     }
     @Override public int width(String text) { return Minecraft.getInstance().font.width(text); }
     @Override public int lineHeight() { return Minecraft.getInstance().font.lineHeight; }

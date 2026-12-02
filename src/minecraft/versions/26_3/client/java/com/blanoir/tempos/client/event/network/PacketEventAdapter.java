@@ -50,13 +50,13 @@ public final class PacketEventAdapter {
                 new PacketReceiveEvent.Pre(
                         (Packet<?>) packet, (PacketListener) listener, PacketThread.NETWORK);
         EventBus.PACKET_RECEIVE_PRE.post(event);
-        if (event.bundleExpansionRequested() && packet instanceof ClientboundBundlePacket bundle) {
+        if (event.isCancelled()) {
+            cancel.run();
+        } else if (event.bundleExpansionRequested() && packet instanceof ClientboundBundlePacket bundle) {
             cancel.run();
             bundle.subPackets()
                     .forEach(
                             child -> GameAccess.dispatchIncoming(child, (PacketListener) listener));
-        } else if (event.isCancelled()) {
-            cancel.run();
         }
     }
 

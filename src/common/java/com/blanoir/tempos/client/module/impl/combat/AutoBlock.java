@@ -26,6 +26,7 @@ import com.blanoir.tempos.client.module.framework.ModuleCategory;
 import com.blanoir.tempos.client.module.framework.ModuleInfo;
 import com.blanoir.tempos.client.module.framework.ModuleModel;
 import com.blanoir.tempos.client.module.framework.ModuleModel.Setting;
+import com.blanoir.tempos.client.render.animation.Animations;
 import com.blanoir.tempos.client.utils.combat.CombatReach;
 import com.blanoir.tempos.client.utils.entity.EntityDistance;
 import com.blanoir.tempos.client.utils.math.ViewCone;
@@ -40,6 +41,7 @@ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 
 /** Legacy blocking with a bounded replay of manual attack input. */
 @ModuleInfo(
@@ -83,8 +85,11 @@ public final class AutoBlock extends ClientFeature {
                     .range(1, 5)
                     .build();
     private final BlockingUse use = new BlockingUse();
-    private final AnimationPulse blockHit = new AnimationPulse(120);
+    private final AnimationPulse blockHit =
+            new AnimationPulse(120, System::nanoTime, Animations::combatSwingSpeed);
     private Entity pendingAnimationTarget;
+    private int animationSlot = -1;
+    private Item animationItem;
     private Phase phase = Phase.IDLE;
     private int readyTick;
     private int attackWindowExpires;
@@ -120,6 +125,7 @@ public final class AutoBlock extends ClientFeature {
                 "AutoBlock.captureAttack",
                 event -> {
                     Minecraft client = Minecraft.getInstance();
+                    refreshAnimationItem(client);
                     // Capture eligibility before damage so a killing attack can finish its
                     // animation.
                     this.pendingAnimationTarget =
@@ -135,11 +141,12 @@ public final class AutoBlock extends ClientFeature {
                 "AutoBlock.afterAttack",
                 event -> {
                     Minecraft client = Minecraft.getInstance();
+                    refreshAnimationItem(client);
                     boolean completed = event.target() == this.pendingAnimationTarget;
                     this.pendingAnimationTarget = null;
                     if (completed && event.attacker() == client.player && canRun(client)) {
 
-                        if (this.visual.get()) this.blockHit.start();
+                        if (this.visual.get()) this.blockHit.enqueue();
                         this.phase = Phase.REBLOCKING;
                         this.attackedTick = this.tickId;
                         this.readyTick = this.tickId + this.reblockTicks.get();
@@ -258,6 +265,7 @@ public final class AutoBlock extends ClientFeature {
     }
 
     private boolean refresh(Minecraft client) {
+        refreshAnimationItem(client);
         if (this.use.refresh(client)) {
             this.releasedTick = this.tickId;
             this.phase = Phase.IDLE;
@@ -342,13 +350,34 @@ public final class AutoBlock extends ClientFeature {
     }
 
     public double animationProgress() {
+        refreshAnimationItem(Minecraft.getInstance());
         return this.blockHit.active() ? this.blockHit.progress() : 0.0;
     }
 
     public void reset(Minecraft client) {
+        resetAnimation();
+        resetBlocking(client);
+    }
+
+    private void refreshAnimationItem(Minecraft client) {
+        if (!ClientReady.world(client)) {
+            resetAnimation();
+            return;
+        }
+        int selected = client.player.getInventory().getSelectedSlot();
+        Item current = client.player.getMainHandItem().getItem();
+        if (selected != this.animationSlot || current != this.animationItem) {
+            resetAnimation();
+            this.animationSlot = selected;
+            this.animationItem = current;
+        }
+    }
+
+    private void resetAnimation() {
         this.blockHit.reset();
         this.pendingAnimationTarget = null;
-        resetBlocking(client);
+        this.animationSlot = -1;
+        this.animationItem = null;
     }
 
     public void suspend(Minecraft client) {
@@ -366,8 +395,7 @@ public final class AutoBlock extends ClientFeature {
     private void discard(Minecraft client) {
         this.use.discard();
         clearPendingAttack(client);
-        this.blockHit.reset();
-        this.pendingAnimationTarget = null;
+        resetAnimation();
         this.blockedTick = this.releasedTick = Integer.MIN_VALUE;
         this.attackedTick = Integer.MIN_VALUE;
         this.phase = Phase.IDLE;

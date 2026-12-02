@@ -1,0 +1,45 @@
+Astralis TextGUI source provenance
+
+Reference: https://github.com/yxzeroo/openastralis
+Commit: d471feb914f8e95e5a02ad9fa6fdaac047e9352b
+The reference README identifies Astralis 2.2 / Minecraft 26.2. This is a
+reference identification, not a verified original-client release.
+
+Adapted module/impl/ArrayList.java and its directly related row, color,
+font-metric, category and animation data. Default/Simple, lower case,
+name-space removal, background, radius/dynamic radius, spacing, side line,
+six font families, Product Sans weight, font size and color modes are exposed.
+Eight hide-category controls use actual Tempos categories: source Visuals
+maps to Render; source Ghost has no matching Tempos category; Network and
+Experiment use their own filters. Existing per-module Hide also applies.
+
+Client palette is self-contained and editable, initially #191970/#483d8b
+from astralis-metadata.json theme.ASTRALIS.1/.2. Background opacity starts
+at the source Theme setting's 55 percent. Plain/Gradient endpoints accept
+Tempos RGB/ARGB hex values. Unrelated global theme presets are not imported.
+
+Only the following font data pairs are included from
+src/main/resources/assets/astralis-recode/fonts/:
+product_sans_regular, product_sans_medium, inter_medium, sf_pro_regular,
+tahoma, geist, ibm_plex_sans (one JSON and one PNG each).
+These are static glyph metrics and distance atlases. Tempos converts their
+coverage for its existing painter; source shaders and font classes are not
+loaded. Exact original MSDF filtering/visual output is not established.
+The source's global post-processing blur/background shadow is not imported.
+The original font-data character sets are retained; missing glyphs use '?'.
+
+Tempos retains its own module registry, title/FPS, Hide, position, scale,
+overall opacity, shadow toggle, drawing/editor API and lifecycle. Simple
+uses the same Tempos position/scale controls, with the source's Tahoma face,
+background and stepped left outline. No original initialization, backend,
+loader, authentication, network, scripting, mixins, native code, library
+JARs or original class files are Tempos runtime dependencies.
+
+No repository-wide license file was found at this commit. Source font
+redistribution terms were not independently established. This provenance
+notice does not grant a license for the original client or font artwork.
+
+Static extraction/adaptation: 2026-12-02 (Asia/Shanghai).
+Neither reference client was built or run. This task did not compile, build
+or run Tempos, execute repository scripts, or certify either repository as
+free of backdoors. Real rendering and game behavior remain unverified.

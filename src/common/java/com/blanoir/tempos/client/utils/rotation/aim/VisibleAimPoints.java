@@ -81,7 +81,21 @@ public final class VisibleAimPoints {
     }
 
     public static boolean hasVisiblePoint(Minecraft client, LivingEntity entity, double range) {
-        return findVisibleAimPoint(client, entity, null, range, 0.0D) != null;
+        var currentPlayer = client == null ? null : client.player;
+        if (currentPlayer == null || client.level == null || entity == null) return false;
+        Vec3 eye = currentPlayer.getEyePosition();
+        Vec3 look = currentPlayer.getLookAngle();
+        AABB box = entity.getBoundingBox();
+        Optional<Vec3> onBody = box.clip(eye, eye.add(look.scale(range)));
+        if (onBody.isPresent() && isUsableAimPoint(client, eye, onBody.get(), range)) return true;
+        Vec3 steerPoint = RayNearestPoint.closest(box, eye, look, range);
+        if (isUsableAimPoint(client, eye, steerPoint, range)) return true;
+        for (Vec3 point : aimPoints(box)) {
+            if (eye.distanceToSqr(point) <= range * range
+                    && AimAngles.angleFromView(client, point) < Double.MAX_VALUE
+                    && LineOfSight.canRayTraceTo(client, eye, point)) return true;
+        }
+        return false;
     }
 
     /**
@@ -191,12 +205,12 @@ public final class VisibleAimPoints {
 
         private void consider(Vec3 point) {
             double distanceSquared = eye.distanceToSqr(point);
-            if (distanceSquared > rangeSquared || !visible.test(point)) return;
+            if (distanceSquared > rangeSquared) return;
             Vec3 direction = point.subtract(eye).normalize();
             double angularCost = 1.0D - Math.clamp(look.dot(direction), -1.0D, 1.0D);
             double lowAimPenalty = Math.max(0.0D, preferredY - point.y) / height;
             double score = angularCost * 32.0D + distanceSquared * 0.002D + lowAimPenalty * 1.35D;
-            if (score < bestScore) {
+            if (score < bestScore && visible.test(point)) {
                 bestScore = score;
                 best = point;
             }
@@ -219,13 +233,13 @@ public final class VisibleAimPoints {
 
         for (Vec3 point : aimPoints(box)) {
 
-            if (!isUsableAimPoint(client, eyePos, point, range)) {
+            if (!(eyePos.distanceToSqr(point) <= range * range)) {
                 continue;
             }
 
             double angle = AimAngles.angleFromView(client, point);
 
-            if (angle < bestAngle) {
+            if (angle < bestAngle && LineOfSight.canRayTraceTo(client, eyePos, point)) {
                 bestAngle = angle;
                 bestPoint = point;
             }

@@ -578,7 +578,7 @@ public final class CommonMappings {
                                 "render.chams-item",
                                 List.of(
                                         "net/minecraft/client/renderer/feature/ItemFeatureRenderer"),
-                                List.of("prepareMainSubmit"),
+                                List.of("prepareMainSubmit", "prepareOutlineSubmit"),
                                 "(Lnet/minecraft/client/renderer/feature/ItemFeatureRenderer$Submit;)V",
                                 TargetMethod.HookKind.VERSION_SPECIFIC,
                                 VersionTransformer::load),

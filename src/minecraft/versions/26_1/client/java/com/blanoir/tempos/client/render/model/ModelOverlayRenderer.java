@@ -152,8 +152,6 @@ public final class ModelOverlayRenderer {
                                 return true;
                             });
             USED_OVERLAYS.clear();
-            if (OVERLAY_TARGETS.keySet().stream().noneMatch(color -> (color >>> 24) != 0))
-                VisualModelOutline.close();
         }
     }
 

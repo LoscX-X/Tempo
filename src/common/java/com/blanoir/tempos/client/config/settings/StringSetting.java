@@ -9,28 +9,38 @@ import java.util.List;
 public final class StringSetting {
     private final String key;
     private final String defaultValue;
-    private String value;
-    private long valuesEpoch;
+    private volatile String value;
+    private volatile long valuesEpoch;
 
     private StringSetting(String key, String defaultValue) {
         this.key = key;
         this.defaultValue = defaultValue;
-        this.value = Settings.getString(key, defaultValue);
-        this.valuesEpoch = Settings.valuesEpoch();
+        synchronized (Settings.class) {
+            this.value = Settings.getString(key, defaultValue);
+            this.valuesEpoch = Settings.valuesEpoch();
+        }
     }
 
     public String get() {
         long current = Settings.valuesEpoch();
         if (valuesEpoch != current) {
-            value = Settings.getString(key, defaultValue);
-            valuesEpoch = current;
+            synchronized (Settings.class) {
+                current = Settings.valuesEpoch();
+                if (valuesEpoch != current) {
+                    value = Settings.getString(key, defaultValue);
+                    valuesEpoch = current;
+                }
+            }
         }
         return value;
     }
 
     public void set(String value) {
-        this.value = value;
-        Settings.setString(key, value);
+        synchronized (Settings.class) {
+            this.value = value;
+            Settings.setString(key, value);
+            valuesEpoch = Settings.valuesEpoch();
+        }
     }
 
     public ModuleModel.Setting describeChoice(

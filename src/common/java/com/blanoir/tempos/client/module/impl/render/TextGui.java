@@ -267,6 +267,196 @@ public final class TextGui extends ClientFeature {
                             "up", HudOptions.openAstolfoPositionOptions(),
                             HudOptions::setOpenAstolfoPosition)
                     .visibleWhen(HudOptions::isOpenAstolfoStyle),
+            bool(
+                            "adjust_arraylist", "Show module list",
+                            "featurehud.adjust.arraylist", true,
+                            HudOptions::setAdjustArraylist)
+                    .visibleWhen(HudOptions::isAdjustStyle),
+            bool(
+                            "adjust_background", "Adjust background",
+                            "featurehud.adjust.background", true,
+                            HudOptions::setAdjustBackground)
+                    .visibleWhen(HudOptions::isAdjustList),
+            bool(
+                            "adjust_suffix", "Adjust suffix",
+                            "featurehud.adjust.suffix", true,
+                            HudOptions::setAdjustSuffix)
+                    .visibleWhen(HudOptions::isAdjustList),
+            choice(
+                            "adjust_color_mode", "Adjust color",
+                            "featurehud.adjust.colorMode", "default", HudOptions.adjustColorModeOptions(),
+                            HudOptions::setAdjustColorMode)
+                    .visibleWhen(HudOptions::isAdjustStyle),
+            choice(
+                            "adjust_border", "Adjust border",
+                            "featurehud.adjust.border", "full", HudOptions.adjustBorderOptions(),
+                            HudOptions::setAdjustBorder)
+                    .visibleWhen(HudOptions::isAdjustList),
+            choice(
+                            "adjust_padding", "Adjust padding",
+                            "featurehud.adjust.padding", "normal", HudOptions.adjustPaddingOptions(),
+                            HudOptions::setAdjustPadding)
+                    .visibleWhen(HudOptions::isAdjustList),
+            choice(
+                            "adjust_primary_mode", "Adjust primary mode",
+                            "featurehud.adjust.primaryMode", "plain", HudOptions.adjustPrimaryModeOptions(),
+                            HudOptions::setAdjustPrimaryMode)
+                    .visibleWhen(HudOptions::isAdjustDefaultColor),
+            colorText(
+                            "adjust_primary_color", "Adjust primary color",
+                            "featurehud.adjust.primaryColor", "#435ad1",
+                            HudOptions::setAdjustPrimaryColor)
+                    .visibleWhen(HudOptions::isAdjustPlainPrimary),
+            bool(
+                            "adjust_use_secondary", "Adjust enable secondary",
+                            "featurehud.adjust.useSecondary", false,
+                            HudOptions::setAdjustUseSecondary)
+                    .visibleWhen(HudOptions::isAdjustPlainPrimary),
+            choice(
+                            "adjust_secondary_mode", "Adjust secondary mode",
+                            "featurehud.adjust.secondaryMode", "plain", HudOptions.adjustSecondaryModeOptions(),
+                            HudOptions::setAdjustSecondaryMode)
+                    .visibleWhen(HudOptions::isAdjustSecondary),
+            colorText(
+                            "adjust_secondary_color", "Adjust secondary color",
+                            "featurehud.adjust.secondaryColor", "#9451ab",
+                            HudOptions::setAdjustSecondaryColor)
+                    .visibleWhen(HudOptions::isAdjustPlainSecondary),
+            choice(
+                            "astralis_display_mode", "Astralis display",
+                            "featurehud.astralis.displayMode", "default", HudOptions.astralisDisplayModeOptions(),
+                            HudOptions::setAstralisDisplayMode)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_lower_case", "Astralis lower case",
+                            "featurehud.astralis.lowerCase", false,
+                            HudOptions::setAstralisLowerCase)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_no_spaces", "Astralis remove name spaces",
+                            "featurehud.astralis.noSpaces", false,
+                            HudOptions::setAstralisNoSpaces)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_background", "Astralis background",
+                            "featurehud.astralis.background", false,
+                            HudOptions::setAstralisBackground)
+                    .visibleWhen(HudOptions::isAstralisDefault),
+            number(
+                            "astralis_radius", "Astralis radius",
+                            "featurehud.astralis.radius", 3, 0, 8, 0.5,
+                            HudOptions::setAstralisRadius)
+                    .visibleWhen(HudOptions::isAstralisBackground),
+            bool(
+                            "astralis_dynamic_radius", "Astralis dynamic radius",
+                            "featurehud.astralis.dynamicRadius", true,
+                            HudOptions::setAstralisDynamicRadius)
+                    .visibleWhen(HudOptions::isAstralisBackground),
+            number(
+                            "astralis_spacing", "Astralis spacing",
+                            "featurehud.astralis.spacing", 0, 0, 10, 0.5,
+                            HudOptions::setAstralisSpacing)
+                    .visibleWhen(HudOptions::isAstralisDefault),
+            bool(
+                            "astralis_side_line", "Astralis side line",
+                            "featurehud.astralis.sideLine", false,
+                            HudOptions::setAstralisSideLine)
+                    .visibleWhen(HudOptions::isAstralisDefault),
+            choice(
+                            "astralis_side_line_mode", "Astralis side line mode",
+                            "featurehud.astralis.sideLineMode", "default", HudOptions.astralisSideLineModeOptions(),
+                            HudOptions::setAstralisSideLineMode)
+                    .visibleWhen(HudOptions::isAstralisSideLine),
+            choice(
+                            "astralis_font", "Astralis font",
+                            "featurehud.astralis.font", "product_sans", HudOptions.astralisFontOptions(),
+                            HudOptions::setAstralisFont)
+                    .visibleWhen(HudOptions::isAstralisDefault),
+            integer(
+                            "astralis_font_size", "Astralis font size",
+                            "featurehud.astralis.fontSize", 10, 6, 18, 1,
+                            HudOptions::setAstralisFontSize)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_semi_bold", "Astralis semi bold",
+                            "featurehud.astralis.semiBold", true,
+                            HudOptions::setAstralisSemiBold)
+                    .visibleWhen(HudOptions::isAstralisProductSans),
+            bool(
+                            "astralis_hide_combat", "Astralis hide Combat",
+                            "featurehud.astralis.hideCombat", false,
+                            HudOptions::setAstralisHideCombat)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_hide_player", "Astralis hide Player",
+                            "featurehud.astralis.hidePlayer", false,
+                            HudOptions::setAstralisHidePlayer)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_hide_movement", "Astralis hide Movement",
+                            "featurehud.astralis.hideMovement", false,
+                            HudOptions::setAstralisHideMovement)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_hide_render", "Astralis hide Render",
+                            "featurehud.astralis.hideRender", false,
+                            HudOptions::setAstralisHideRender)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_hide_world", "Astralis hide World",
+                            "featurehud.astralis.hideWorld", false,
+                            HudOptions::setAstralisHideWorld)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_hide_misc", "Astralis hide Misc",
+                            "featurehud.astralis.hideMisc", false,
+                            HudOptions::setAstralisHideMisc)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_hide_network", "Astralis hide Network",
+                            "featurehud.astralis.hideNetwork", false,
+                            HudOptions::setAstralisHideNetwork)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            bool(
+                            "astralis_hide_experiment", "Astralis hide Experiment",
+                            "featurehud.astralis.hideExperiment", false,
+                            HudOptions::setAstralisHideExperiment)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            choice(
+                            "astralis_color_mode", "Astralis color mode",
+                            "featurehud.astralis.colorMode", "client", HudOptions.astralisColorModeOptions(),
+                            HudOptions::setAstralisColorMode)
+                    .visibleWhen(HudOptions::isAstralisStyle),
+            colorText(
+                            "astralis_color", "Astralis plain color",
+                            "featurehud.astralis.color", "#ffffff",
+                            HudOptions::setAstralisColor)
+                    .visibleWhen(HudOptions::isAstralisPlainColor),
+            colorText(
+                            "astralis_gradient_first", "Astralis gradient color 1",
+                            "featurehud.astralis.gradientFirst", "#ffffff",
+                            HudOptions::setAstralisGradientFirst)
+                    .visibleWhen(HudOptions::isAstralisGradientColor),
+            colorText(
+                            "astralis_gradient_second", "Astralis gradient color 2",
+                            "featurehud.astralis.gradientSecond", "#ffffff",
+                            HudOptions::setAstralisGradientSecond)
+                    .visibleWhen(HudOptions::isAstralisGradientColor),
+            colorText(
+                            "astralis_client_first", "Astralis theme color 1",
+                            "featurehud.astralis.clientFirst", "#191970",
+                            HudOptions::setAstralisClientFirst)
+                    .visibleWhen(HudOptions::isAstralisClientColor),
+            colorText(
+                            "astralis_client_second", "Astralis theme color 2",
+                            "featurehud.astralis.clientSecond", "#483d8b",
+                            HudOptions::setAstralisClientSecond)
+                    .visibleWhen(HudOptions::isAstralisClientColor),
+            integer(
+                            "astralis_background_opacity", "Astralis background opacity",
+                            "featurehud.astralis.backgroundOpacity", 55, 0, 100, 1,
+                            HudOptions::setAstralisBackgroundOpacity)
+                    .visibleWhen(HudOptions::isAstralisAnyBackground),
             choice(
                             "remix_theme",
                             "Remix HUD",
@@ -341,7 +531,8 @@ public final class TextGui extends ClientFeature {
                     "smooth",
                     HudOptions.fontModeOptions(),
                     HudOptions::setFontMode)
-                    .visibleWhen(() -> !HudOptions.isSigma411Style() && !HudOptions.isRemixOldTheme()),
+                    .visibleWhen(() -> !HudOptions.isSigma411Style() && !HudOptions.isRemixOldTheme()
+                            && !HudOptions.isAdjustStyle() && !HudOptions.isAstralisStyle()),
             bool(
                     "text_shadow",
                     "Text shadow",

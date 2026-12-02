@@ -41,7 +41,11 @@ public final class KeyBindingInputState {
         }
         for (InputConstants.Key key : new ArrayList<>(states.keySet())) {
             if (!keys.contains(key)) {
-                release(key);
+                ButtonPressState state = states.get(key);
+                // Binding reconciliation releases removed holds before polling. Keep a
+                // consumed physical press until key-up so REPEAT cannot bypass suppression.
+                if (state.down() && state.consumed() && hardwareDown.test(key)) continue;
+                if (state.down()) release.accept(key);
                 states.remove(key);
             }
         }

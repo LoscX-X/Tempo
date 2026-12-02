@@ -18,6 +18,10 @@ public final class DefaultRuntimeBridge implements RuntimeBridge {
     private final AtomicBoolean versionVerified = new AtomicBoolean();
     private final AtomicBoolean modulesStarted = new AtomicBoolean();
     private final AtomicBoolean unloadRequested = new AtomicBoolean();
+    private final Object closeLock = new Object();
+    private boolean closeCallbackInstalled;
+    private boolean closeFinished;
+    private Runnable closeCallback;
     private final ModuleManager modules;
     private final String minecraftVersion;
     private volatile String startupFailure;
@@ -106,8 +110,46 @@ public final class DefaultRuntimeBridge implements RuntimeBridge {
     @Override
     public void close() {
         if (closed.compareAndSet(false, true)) {
-            modules.close();
-            System.out.println(Branding.prefix() + " Runtime stopped (" + mode + ", " + home + ")");
+            Throwable failure = null;
+            try {
+                modules.close();
+                System.out.println(Branding.prefix() + " Runtime stopped (" + mode + ", " + home + ")");
+            } catch (RuntimeException | Error problem) {
+                failure = problem;
+                throw problem;
+            } finally {
+                finishClose(failure);
+            }
+        }
+    }
+
+    /** Loader-owned completion hook; closing has finished only after the module lock is released. */
+    public void onClosed(Runnable callback) {
+        java.util.Objects.requireNonNull(callback, "callback");
+        boolean notify;
+        synchronized (closeLock) {
+            if (closeCallbackInstalled) throw new IllegalStateException("Runtime close callback already installed");
+            closeCallbackInstalled = true;
+            notify = closeFinished;
+            if (!notify) closeCallback = callback;
+        }
+        if (notify) callback.run();
+    }
+
+    private void finishClose(Throwable failure) {
+        Runnable callback;
+        synchronized (closeLock) {
+            closeFinished = true;
+            callback = closeCallback;
+            closeCallback = null;
+        }
+        if (callback != null) {
+            try {
+                callback.run();
+            } catch (RuntimeException | Error cleanup) {
+                if (failure == null) throw cleanup;
+                if (failure != cleanup) failure.addSuppressed(cleanup);
+            }
         }
     }
 

@@ -9,28 +9,35 @@ public final class DoubleSetting {
     private final double defaultValue;
     private final double min;
     private final double max;
-    private double value;
-    private long valuesEpoch;
+    private volatile double value;
+    private volatile long valuesEpoch;
 
     private DoubleSetting(String key, double defaultValue, double min, double max) {
         this.key = key;
         this.defaultValue = defaultValue;
         this.min = min;
         this.max = max;
-        double configured = Settings.getDouble(key, defaultValue);
-        this.value =
-                Double.isFinite(configured) && configured >= min && configured <= max
-                        ? configured
-                        : defaultValue;
-        this.valuesEpoch = Settings.valuesEpoch();
+        synchronized (Settings.class) {
+            double configured = Settings.getDouble(key, defaultValue);
+            this.value =
+                    Double.isFinite(configured) && configured >= min && configured <= max
+                            ? configured
+                            : defaultValue;
+            this.valuesEpoch = Settings.valuesEpoch();
+        }
     }
 
     public double get() {
         long current = Settings.valuesEpoch();
         if (valuesEpoch != current) {
-            double configured = Settings.getDouble(key, defaultValue);
-            value = configured >= min && configured <= max ? configured : defaultValue;
-            valuesEpoch = current;
+            synchronized (Settings.class) {
+                current = Settings.valuesEpoch();
+                if (valuesEpoch != current) {
+                    double configured = Settings.getDouble(key, defaultValue);
+                    value = configured >= min && configured <= max ? configured : defaultValue;
+                    valuesEpoch = current;
+                }
+            }
         }
         return value;
     }
@@ -46,8 +53,11 @@ public final class DoubleSetting {
     public void set(double value) {
         if (!Double.isFinite(value))
             throw new IllegalArgumentException("Setting value must be finite: " + key);
-        this.value = Math.clamp(value, min, max);
-        Settings.setDouble(key, this.value);
+        synchronized (Settings.class) {
+            this.value = Math.clamp(value, min, max);
+            Settings.setDouble(key, this.value);
+            valuesEpoch = Settings.valuesEpoch();
+        }
     }
 
     /** GUI/config metadata reads the same value and bounds as the feature. */

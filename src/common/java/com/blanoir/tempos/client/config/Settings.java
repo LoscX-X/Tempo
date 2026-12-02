@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 
 /** Values of the currently loaded JSON profile, including non-module settings. */
 public final class Settings {
-    private static final Map<String, JsonPrimitive> VALUES = new ConcurrentHashMap<>();
+    private static volatile Map<String, JsonPrimitive> VALUES = new ConcurrentHashMap<>();
     private static Path configDirectory;
     private static Path activeFile;
     private static JsonObject startupSnapshot;
@@ -150,10 +150,11 @@ public final class Settings {
 
     static synchronized void replaceValues(JsonObject values) {
         ConfigStore.validateValues(values);
-        VALUES.clear();
+        Map<String, JsonPrimitive> replacement = new ConcurrentHashMap<>();
         values.entrySet()
                 .forEach(
-                        entry -> VALUES.put(entry.getKey(), entry.getValue().getAsJsonPrimitive()));
+                        entry -> replacement.put(entry.getKey(), entry.getValue().getAsJsonPrimitive()));
+        VALUES = replacement;
         valuesEpoch++;
         saveAfterMutation();
     }
@@ -235,7 +236,11 @@ public final class Settings {
     }
 
     public static boolean getBoolean(String key, boolean defaultValue) {
-        String value = getString(key, "");
+        ensureLoaded();
+        JsonPrimitive primitive = VALUES.get(key);
+        if (primitive == null) return defaultValue;
+        if (primitive.isBoolean()) return primitive.getAsBoolean();
+        String value = primitive.getAsString();
         if ("true".equalsIgnoreCase(value)) return true;
         if ("false".equalsIgnoreCase(value)) return false;
         return defaultValue;
@@ -246,8 +251,12 @@ public final class Settings {
     }
 
     public static int getInt(String key, int defaultValue) {
+        ensureLoaded();
+        JsonPrimitive value = VALUES.get(key);
+        if (value == null) return defaultValue;
         try {
-            return Integer.parseInt(getString(key, ""));
+            // Keep parseInt semantics for JSON numbers and legacy string values alike.
+            return Integer.parseInt(value.getAsString());
         } catch (NumberFormatException failure) {
             return defaultValue;
         }
@@ -258,8 +267,11 @@ public final class Settings {
     }
 
     public static double getDouble(String key, double defaultValue) {
+        ensureLoaded();
+        JsonPrimitive primitive = VALUES.get(key);
+        if (primitive == null) return defaultValue;
         try {
-            double value = Double.parseDouble(getString(key, ""));
+            double value = Double.parseDouble(primitive.getAsString());
             return Double.isFinite(value) ? value : defaultValue;
         } catch (NumberFormatException failure) {
             return defaultValue;

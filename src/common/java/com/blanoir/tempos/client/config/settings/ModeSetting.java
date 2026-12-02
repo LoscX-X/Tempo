@@ -22,7 +22,7 @@ public final class ModeSetting<T> {
     private final BooleanSupplier visibleWhen;
     private final BooleanSupplier enabledWhen;
     private volatile Option<T> current;
-    private long valuesEpoch;
+    private volatile long valuesEpoch;
 
     private ModeSetting(Builder<T> builder) {
         defaultValue = Objects.requireNonNull(builder.defaultValue, "defaultValue");
@@ -42,8 +42,10 @@ public final class ModeSetting<T> {
             throw new IllegalStateException("Default mode is not a legal option.");
 
         storage = new StringSetting.Builder().name(builder.key).defaultValue(fallback.id()).build();
-        current = option(storage.get());
-        valuesEpoch = Settings.valuesEpoch();
+        synchronized (Settings.class) {
+            current = option(storage.get());
+            valuesEpoch = Settings.valuesEpoch();
+        }
         optionIds = options.stream().map(Option::id).toList();
         visibleWhen = builder.visibleWhen;
         enabledWhen = builder.enabledWhen;
@@ -64,8 +66,13 @@ public final class ModeSetting<T> {
     private void refreshProfile() {
         long epoch = Settings.valuesEpoch();
         if (valuesEpoch != epoch) {
-            current = option(storage.get());
-            valuesEpoch = epoch;
+            synchronized (Settings.class) {
+                epoch = Settings.valuesEpoch();
+                if (valuesEpoch != epoch) {
+                    current = option(storage.get());
+                    valuesEpoch = epoch;
+                }
+            }
         }
     }
 
@@ -103,8 +110,11 @@ public final class ModeSetting<T> {
     }
 
     private void select(Option<T> option) {
-        current = option;
-        storage.set(option.id());
+        synchronized (Settings.class) {
+            current = option;
+            storage.set(option.id());
+            valuesEpoch = Settings.valuesEpoch();
+        }
     }
 
     public boolean isVisible() {

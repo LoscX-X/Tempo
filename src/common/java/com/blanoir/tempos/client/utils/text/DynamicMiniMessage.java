@@ -17,6 +17,9 @@ import java.util.Locale;
 
 /** Small, safe MiniMessage-style parser shared by local dynamic text features. */
 public final class DynamicMiniMessage {
+    private static final int[] AURORA_PALETTE = {0x59FFC5, 0x55C8FF, 0xB675FF, 0x59FFC5};
+    private static final int[] FIRE_PALETTE = {0xC81D11, 0xFF7200, 0xFFE66D};
+
     private DynamicMiniMessage() {}
 
     public static Component parse(String input) {
@@ -59,6 +62,12 @@ public final class DynamicMiniMessage {
         }
 
         // Loose MiniMessage semantics: an unclosed gradient runs to the end.
+        applyOpenFrames(glyphs, frames, animationTimeMillis);
+        return build(glyphs);
+    }
+
+    private static void applyOpenFrames(
+            List<Glyph> glyphs, ArrayDeque<Frame> frames, long animationTimeMillis) {
         for (Frame frame : frames) {
             if (frame.gradient() != null) {
                 applyGradient(glyphs, frame.startIndex(), frame.gradient());
@@ -67,7 +76,6 @@ public final class DynamicMiniMessage {
                 applyAnimation(glyphs, frame.startIndex(), frame.animation(), animationTimeMillis);
             }
         }
-        return build(glyphs);
     }
 
     private static TagResult applyTag(
@@ -81,6 +89,7 @@ public final class DynamicMiniMessage {
             return TagResult.unhandled(current);
         }
         if ("reset".equals(tag)) {
+            applyOpenFrames(glyphs, frames, animationTimeMillis);
             frames.clear();
             return TagResult.handled(Style.EMPTY);
         }
@@ -300,7 +309,7 @@ public final class DynamicMiniMessage {
                         }
                         case AURORA ->
                                 ArgbColors.interpolateRgb(
-                                        new int[] {0x59FFC5, 0x55C8FF, 0xB675FF, 0x59FFC5},
+                                        AURORA_PALETTE,
                                         positiveWavePosition(
                                                 seconds * animation.speed() * 0.32D
                                                         + (double) index / Math.max(4, count)));
@@ -317,7 +326,7 @@ public final class DynamicMiniMessage {
                                                     + 1.45D)
                                             / 2.9D;
                             yield ArgbColors.interpolateRgb(
-                                    new int[] {0xC81D11, 0xFF7200, 0xFFE66D}, flicker);
+                                    FIRE_PALETTE, flicker);
                         }
                         case SPARKLE -> {
                             long sparkleTick =

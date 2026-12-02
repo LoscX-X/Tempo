@@ -13,6 +13,7 @@ import com.blanoir.tempos.client.chat.ClientChat;
 import com.blanoir.tempos.client.config.settings.BooleanSetting;
 import com.blanoir.tempos.client.config.settings.IntSetting;
 import com.blanoir.tempos.client.event.EventBus;
+import com.blanoir.tempos.client.manager.placement.PlacementCoordinator;
 import com.blanoir.tempos.client.manager.targeting.Targeting;
 import com.blanoir.tempos.client.lifecycle.ClientReady;
 import com.blanoir.tempos.client.utils.player.HotbarQueries;
@@ -60,6 +61,7 @@ public final class AutoSword {
         Minecraft client = Minecraft.getInstance();
         if (!ENABLED.get()
                 || !ClientReady.gameplay(client)
+                || PlacementCoordinator.busy(PlacementCoordinator.Owner.ANTI_WEB)
                 || !Targeting.isEnemyPlayer(client, target)) {
             return;
         }
@@ -88,6 +90,10 @@ public final class AutoSword {
     private static void tick(Minecraft client) {
         if (!ENABLED.get() || !ClientReady.gameplay(client)) {
             restore(client);
+            return;
+        }
+
+        if (PlacementCoordinator.busy(PlacementCoordinator.Owner.ANTI_WEB)) {
             return;
         }
 

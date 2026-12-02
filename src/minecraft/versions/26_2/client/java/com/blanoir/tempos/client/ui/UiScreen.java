@@ -37,7 +37,7 @@ public class UiScreen extends WidgetScreen {
     public static void registerLayer(net.minecraft.resources.Identifier id,RenderTarget target) {
         var image = new net.minecraft.client.renderer.texture.AbstractTexture() {
             { texture = target.getColorTexture(); textureView = target.getColorTextureView(); }
-            @Override public void close() { target.destroyBuffers(); }
+            @Override public void close() { /* The screen/HUD owns the borrowed attachments. */ }
         };
         net.minecraft.client.Minecraft.getInstance().getTextureManager().register(id, image);
     }

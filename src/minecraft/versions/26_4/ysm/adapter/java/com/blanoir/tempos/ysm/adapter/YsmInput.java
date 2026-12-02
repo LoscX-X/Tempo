@@ -10,9 +10,15 @@ final class YsmInput {
     }
 
     static boolean mouse(int glfwButton) {
+        // GLFW orders right before middle; SDL's bit positions order middle before right.
+        int sdlButtonIndex = switch (glfwButton) {
+            case 1 -> 2;
+            case 2 -> 1;
+            default -> glfwButton;
+        };
         return glfwButton >= 0
                 && glfwButton < 8
-                && (org.lwjgl.sdl.SDLMouse.nSDL_GetMouseState(0L, 0L) & (1 << glfwButton)) != 0;
+                && (org.lwjgl.sdl.SDLMouse.nSDL_GetMouseState(0L, 0L) & (1 << sdlButtonIndex)) != 0;
     }
 
     // Matched by key name against the actual 26.2 and 26.4-pre-2 InputConstants tables.

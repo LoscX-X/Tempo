@@ -2273,7 +2273,6 @@ public final class ScaffoldManager {
         GOD_BRIDGE_PATH.reset();
         var currentPlayer = client == null ? null : client.player;
         if (client != null && currentPlayer != null) {
-            HOTBAR.userSelected(currentPlayer.getInventory().getSelectedSlot());
             startY = Mth.floor(currentPlayer.getY());
             wasInAir = !currentPlayer.onGround();
         }

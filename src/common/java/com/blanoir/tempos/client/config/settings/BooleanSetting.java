@@ -8,27 +8,37 @@ public final class BooleanSetting {
     private final String key;
     private final boolean defaultValue;
     private volatile boolean value;
-    private long valuesEpoch;
+    private volatile long valuesEpoch;
 
     private BooleanSetting(String key, boolean defaultValue) {
         this.key = key;
         this.defaultValue = defaultValue;
-        this.value = Settings.getBoolean(key, defaultValue);
-        this.valuesEpoch = Settings.valuesEpoch();
+        synchronized (Settings.class) {
+            this.value = Settings.getBoolean(key, defaultValue);
+            this.valuesEpoch = Settings.valuesEpoch();
+        }
     }
 
     public boolean get() {
         long current = Settings.valuesEpoch();
         if (valuesEpoch != current) {
-            value = Settings.getBoolean(key, defaultValue);
-            valuesEpoch = current;
+            synchronized (Settings.class) {
+                current = Settings.valuesEpoch();
+                if (valuesEpoch != current) {
+                    value = Settings.getBoolean(key, defaultValue);
+                    valuesEpoch = current;
+                }
+            }
         }
         return value;
     }
 
     public void set(boolean value) {
-        this.value = value;
-        Settings.setBoolean(key, value);
+        synchronized (Settings.class) {
+            this.value = value;
+            Settings.setBoolean(key, value);
+            valuesEpoch = Settings.valuesEpoch();
+        }
     }
 
     public ModuleModel.Setting describe(String id, String label, ModuleModel.BoolSetter setter) {

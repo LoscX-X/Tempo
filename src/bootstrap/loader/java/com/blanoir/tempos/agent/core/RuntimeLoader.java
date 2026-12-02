@@ -2,6 +2,7 @@ package com.blanoir.tempos.agent.core;
 
 import com.blanoir.tempos.agent.PayloadCache;
 import com.blanoir.tempos.api.LoadMode;
+import com.blanoir.tempos.api.bridge.AgentBridge;
 import com.blanoir.tempos.api.bridge.RuntimeBridge;
 
 import java.io.IOException;
@@ -14,6 +15,12 @@ import java.nio.file.Path;
 final class RuntimeLoader implements AutoCloseable {
     private final URLClassLoader classLoader;
     private final RuntimeBridge bridge;
+    private final Object ownershipLock = new Object();
+    private AutoCloseable gameBinding;
+    private boolean released;
+    private boolean releaseFinished;
+    private boolean ownerCallbackInstalled;
+    private Runnable ownerCallback;
 
     private RuntimeLoader(URLClassLoader classLoader, RuntimeBridge bridge) {
         this.classLoader = classLoader;
@@ -82,6 +89,9 @@ final class RuntimeLoader implements AutoCloseable {
         URLClassLoader loader = new URLClassLoader(runtimeUrls, bridgeParent);
         Thread thread = Thread.currentThread();
         ClassLoader previousContext = thread.getContextClassLoader();
+        RuntimeLoader candidate = null;
+        RuntimeBridge bridge = null;
+        boolean completionInstalled = false;
         try {
             thread.setContextClassLoader(loader);
             Class<?> entrypoint =
@@ -98,7 +108,7 @@ final class RuntimeLoader implements AutoCloseable {
                                     String.class,
                                     Path.class,
                                     Path.class);
-            RuntimeBridge bridge =
+            bridge =
                     (RuntimeBridge)
                             (dependencies == null
                                     ? start.invoke(null, home, outerJar, mode, minecraftVersion)
@@ -110,9 +120,20 @@ final class RuntimeLoader implements AutoCloseable {
                                             minecraftVersion,
                                             dependencies.root(),
                                             dependencies.module()));
-            return new RuntimeLoader(loader, bridge);
+            candidate = new RuntimeLoader(loader, bridge);
+            bridge.getClass().getMethod("onClosed", Runnable.class)
+                    .invoke(bridge, (Runnable) candidate::releaseOwned);
+            completionInstalled = true;
+            return candidate;
         } catch (Throwable failure) {
-            loader.close();
+            if (candidate != null) {
+                closeResource(failure, candidate::close);
+                // An unregistered completion hook cannot finish ownership release for us.
+                if (!completionInstalled) closeResource(failure, candidate::releaseOwned);
+            } else {
+                if (bridge != null) closeResource(failure, bridge::close);
+                closeResource(failure, loader::close);
+            }
             throw failure;
         } finally {
             thread.setContextClassLoader(previousContext);
@@ -140,11 +161,86 @@ final class RuntimeLoader implements AutoCloseable {
         return bridge;
     }
 
+    boolean isReleased() {
+        synchronized (ownershipLock) {
+            return released;
+        }
+    }
+
+    void onClosed(Runnable callback) {
+        java.util.Objects.requireNonNull(callback, "callback");
+        boolean notify;
+        synchronized (ownershipLock) {
+            if (ownerCallbackInstalled) throw new IllegalStateException("Runtime owner callback already installed");
+            ownerCallbackInstalled = true;
+            notify = releaseFinished;
+            if (!notify) ownerCallback = callback;
+        }
+        if (notify) callback.run();
+    }
+
+    void attachGameBinding(AutoCloseable binding) {
+        java.util.Objects.requireNonNull(binding, "binding");
+        IllegalStateException failure;
+        synchronized (ownershipLock) {
+            if (!released && gameBinding == null) {
+                gameBinding = binding;
+                return;
+            }
+            failure = new IllegalStateException("Runtime no longer accepts a game binding");
+        }
+        closeResource(failure, binding);
+        throw failure;
+    }
+
+    RuntimeBridge installBootstrap() {
+        synchronized (ownershipLock) {
+            if (released) throw new IllegalStateException("Runtime already released");
+            return AgentBridge.install(bridge);
+        }
+    }
+
     @Override
     public void close() throws IOException {
-        try (classLoader) {
-            bridge.close();
+        // Another close may already own the module lock. Its completion hook releases resources.
+        bridge.close();
+    }
+
+    private void releaseOwned() {
+        AutoCloseable binding;
+        synchronized (ownershipLock) {
+            if (released) return;
+            released = true;
+            binding = gameBinding;
+            gameBinding = null;
         }
+        Throwable failure = null;
+        try {
+            failure = closeResource(failure, () -> AgentBridge.uninstall(bridge));
+            if (binding != null) failure = closeResource(failure, binding);
+            failure = closeResource(failure, classLoader::close);
+        } finally {
+            Runnable callback;
+            synchronized (ownershipLock) {
+                releaseFinished = true;
+                callback = ownerCallback;
+                ownerCallback = null;
+            }
+            if (callback != null) failure = closeResource(failure, callback::run);
+        }
+        if (failure instanceof RuntimeException problem) throw problem;
+        if (failure instanceof Error problem) throw problem;
+        if (failure != null) throw new IllegalStateException("Runtime resources did not close cleanly", failure);
+    }
+
+    private static Throwable closeResource(Throwable first, AutoCloseable action) {
+        try {
+            action.close();
+        } catch (Throwable failure) {
+            if (first == null) return failure;
+            if (first != failure) first.addSuppressed(failure);
+        }
+        return first;
     }
 
     /**

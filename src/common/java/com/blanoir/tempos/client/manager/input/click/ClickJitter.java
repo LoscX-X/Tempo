@@ -25,7 +25,7 @@ public final class ClickJitter {
             pendingYaw += (float) (yaw / stepCount);
             pendingPitch += (float) (pitch / stepCount);
             steps--;
-        } else pendingYaw = pendingPitch = 0;
+        }
     }
 
     public void frame(LocalPlayer player, double sensitivity) {
@@ -36,9 +36,13 @@ public final class ClickJitter {
         if (pendingYaw == 0 && pendingPitch == 0) return;
         float factor = (float) sensitivity * .6f + .2f;
         float scale = factor * factor * factor * 8;
+        int yawCounts = (int) pendingYaw;
+        int pitchCounts = (int) pendingPitch;
+        if (yawCounts == 0 && pitchCounts == 0) return;
         // Entity.turn applies vanilla's 0.15 degree scale, pitch clamp and turn hooks.
-        player.turn((int) pendingYaw * scale, (int) pendingPitch * scale);
-        pendingYaw = pendingPitch = 0;
+        player.turn(yawCounts * scale, pitchCounts * scale);
+        pendingYaw -= yawCounts;
+        pendingPitch -= pitchCounts;
     }
 
     public void reset() {

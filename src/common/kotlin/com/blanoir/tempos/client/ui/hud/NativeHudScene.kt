@@ -74,9 +74,19 @@ object NativeHudScene {
         if (batch.rangeCount() == 0) { raster.reset(); return }
         val old = target
         if (old == null || old.width != width || old.height != height) {
-            if (old != null) client.textureManager.release(id)
+            target = null
+            if (old != null) releaseTarget(client,old)
             val attachment = UiScreen.newLayer("Tempos HUD",width,height)
-            UiScreen.registerLayer(id,attachment)
+            try {
+                UiScreen.registerLayer(id,attachment)
+            } catch (failure: Throwable) {
+                try {
+                    releaseTarget(client,attachment)
+                } catch (cleanup: Throwable) {
+                    failure.addSuppressed(cleanup)
+                }
+                throw failure
+            }
             target = attachment
         }
         val surface = target?.colorTextureView ?: return
@@ -86,15 +96,50 @@ object NativeHudScene {
     }
 
     @JvmStatic fun close() {
-        NativeTextGui.close()
-        NativeHudExtras.close()
-        raster.reset()
-        backend?.close()
-        backend = null
-        if (target != null) Minecraft.getInstance().textureManager.release(id)
+        val old = target
         target = null
-        animation.reset()
-        origin = 0L
-        settingsRevision = -1L
+        var failure: Throwable? = null
+        try {
+            failure = closeResource(failure) { NativeTextGui.close() }
+            failure = closeResource(failure) { NativeHudExtras.close() }
+            failure = closeResource(failure) { backend?.close() }
+        } finally {
+            raster.reset()
+            backend = null
+            animation.reset()
+            origin = 0L
+            settingsRevision = -1L
+            if (old != null) {
+                failure = closeResource(failure) { releaseTarget(Minecraft.getInstance(),old) }
+            }
+        }
+        failure?.let { throw it }
+    }
+
+    private inline fun closeResource(first: Throwable?, action: () -> Unit): Throwable? {
+        try {
+            action()
+        } catch (failure: Throwable) {
+            if (first == null) return failure
+            first.addSuppressed(failure)
+        }
+        return first
+    }
+
+    private fun releaseTarget(client: Minecraft, surface: RenderTarget) {
+        var failure: Throwable? = null
+        try {
+            client.textureManager.release(id)
+        } catch (problem: Throwable) {
+            failure = problem
+            throw problem
+        } finally {
+            try {
+                surface.destroyBuffers()
+            } catch (cleanup: Throwable) {
+                if (failure == null) throw cleanup
+                failure.addSuppressed(cleanup)
+            }
+        }
     }
 }

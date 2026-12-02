@@ -157,7 +157,8 @@ final class ParameterArchive {
             try {
                 for (var write : writes.entrySet()) publish(write.getKey(), write.getValue());
                 ConfigProfiles.loadDocument(
-                        staging.resolve(selected + ".json"), ConfigProfiles.path(selected));
+                        staging.resolve(ConfigProfiles.path(selected).getFileName()),
+                        ConfigProfiles.path(selected));
             } catch (IOException | RuntimeException failure) {
                 for (var old : previous.entrySet())
                     try {

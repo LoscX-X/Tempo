@@ -667,6 +667,6 @@ public final class ClientEventDispatcher {
     private static void applySodiumAlpha(Object quad) {
         if (!XrayTerrain.isEnabled() || !XrayTerrain.isRenderingBackground() || quad == null)
             return;
-        SodiumQuadAlpha.multiply(quad, 64.0F / 255.0F);
+        SodiumQuadAlpha.multiply(quad, 96.0F / 255.0F);
     }
 }

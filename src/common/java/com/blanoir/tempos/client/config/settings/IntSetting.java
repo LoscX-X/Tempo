@@ -9,25 +9,32 @@ public final class IntSetting {
     private final int defaultValue;
     private final int min;
     private final int max;
-    private int value;
-    private long valuesEpoch;
+    private volatile int value;
+    private volatile long valuesEpoch;
 
     private IntSetting(String key, int defaultValue, int min, int max) {
         this.key = key;
         this.defaultValue = defaultValue;
         this.min = min;
         this.max = max;
-        int configured = Settings.getInt(key, defaultValue);
-        this.value = configured >= min && configured <= max ? configured : defaultValue;
-        this.valuesEpoch = Settings.valuesEpoch();
+        synchronized (Settings.class) {
+            int configured = Settings.getInt(key, defaultValue);
+            this.value = configured >= min && configured <= max ? configured : defaultValue;
+            this.valuesEpoch = Settings.valuesEpoch();
+        }
     }
 
     public int get() {
         long current = Settings.valuesEpoch();
         if (valuesEpoch != current) {
-            int configured = Settings.getInt(key, defaultValue);
-            value = configured >= min && configured <= max ? configured : defaultValue;
-            valuesEpoch = current;
+            synchronized (Settings.class) {
+                current = Settings.valuesEpoch();
+                if (valuesEpoch != current) {
+                    int configured = Settings.getInt(key, defaultValue);
+                    value = configured >= min && configured <= max ? configured : defaultValue;
+                    valuesEpoch = current;
+                }
+            }
         }
         return value;
     }
@@ -41,8 +48,11 @@ public final class IntSetting {
     }
 
     public void set(int value) {
-        this.value = Math.clamp(value, min, max);
-        Settings.setInt(key, this.value);
+        synchronized (Settings.class) {
+            this.value = Math.clamp(value, min, max);
+            Settings.setInt(key, this.value);
+            valuesEpoch = Settings.valuesEpoch();
+        }
     }
 
     public ModuleModel.Setting describe(

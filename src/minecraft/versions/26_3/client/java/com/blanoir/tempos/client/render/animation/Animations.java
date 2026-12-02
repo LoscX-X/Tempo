@@ -154,7 +154,10 @@ public final class Animations {
             return;
         }
 
-        float progress = Math.clamp(swingProgress * (float) SWING_SPEED.get(), 0.0F, 1.0F);
+        float progress =
+                combatAttackOnly.getAsBoolean()
+                        ? swingProgress
+                        : Math.clamp(swingProgress * (float) SWING_SPEED.get(), 0.0F, 1.0F);
         float sine = sinSqrt(progress);
         float sqrtSwing = (float) Math.sqrt(progress);
         float sine1 = (float) Math.sin(progress * progress * PI);
@@ -472,7 +475,7 @@ public final class Animations {
                 block(pose);
                 pose.translate(-0.08, -1.25, 1.25);
             }
-            case MYAU_1_8 -> firstPerson(pose, equipProgress, 0.0F);
+            case MYAU_1_8 -> firstPerson(pose, equipProgress, progress);
             case MYAU_SLIDE -> {
                 firstPerson(pose, equipProgress, 0.0F);
                 pose.translate(0.08, -0.11, -0.07);
@@ -607,6 +610,11 @@ public final class Animations {
 
     public static boolean renderingEnabled() {
         return ENABLED.get() || combatEnabled.getAsBoolean();
+    }
+
+    /** Combat pulses apply this rate to elapsed time, before rendering the complete phase. */
+    public static double combatSwingSpeed() {
+        return ENABLED.get() ? SWING_SPEED.get() : 1.0;
     }
 
     private static void firstPerson(PoseStack pose, float equipProgress, float swingProgress) {

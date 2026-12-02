@@ -9,7 +9,10 @@ public final class NumberText {
     public static String trimmedDecimal(double value, int fractionDigits) {
         String formatted = String.format(Locale.ROOT, "%." + fractionDigits + "f", value);
         if (fractionDigits == 0) return formatted;
-        return formatted.replaceAll("0+$", "").replaceAll("\\.$", "");
+        int end = formatted.length();
+        while (end > 0 && formatted.charAt(end - 1) == '0') end--;
+        if (end > 0 && formatted.charAt(end - 1) == '.') end--;
+        return end == formatted.length() ? formatted : formatted.substring(0, end);
     }
 
     /** Preserves the original long-cast check used by native nametag labels. */

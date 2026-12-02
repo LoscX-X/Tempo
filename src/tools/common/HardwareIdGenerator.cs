@@ -45,8 +45,11 @@ namespace Tempos.Shared
                 {
                     foreach (ManagementObject item in results)
                     {
-                        Add(values, className + "." + property,
-                            Convert.ToString(item[property], System.Globalization.CultureInfo.InvariantCulture));
+                        using (item)
+                        {
+                            Add(values, className + "." + property,
+                                Convert.ToString(item[property], System.Globalization.CultureInfo.InvariantCulture));
+                        }
                     }
                 }
             }

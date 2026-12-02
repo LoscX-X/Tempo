@@ -42,8 +42,14 @@ final class AutoSpearFakeLag extends SubFeature<AutoSpear> {
         EventBus.PACKET_RECEIVE_APPLY.register("AutoSpear.fakeLagReceive", this::receive);
     }
 
-    synchronized void start(Minecraft client) {
+    void start(Minecraft client) {
         flush(client);
+        synchronized (this) {
+            startState(client);
+        }
+    }
+
+    private void startState(Minecraft client) {
         if (!parent().isEnabled()
                 || !parent().fakeLagEnabled()
                 || parent().impactActive()
@@ -78,71 +84,111 @@ final class AutoSpearFakeLag extends SubFeature<AutoSpear> {
                 && player.getMainHandItem().is(spear);
     }
 
-    private synchronized void tick(Minecraft client) {
-        if (player == null) return;
-        if (!sameContext(client)) {
-            discard();
-        } else if (!ready(client)) {
+    private void tick(Minecraft client) {
+        boolean flush;
+        synchronized (this) {
+            if (player == null) return;
+            if (!sameContext(client)) {
+                discard();
+                return;
+            }
+            flush = !ready(client);
+            if (!flush) packets.observeClient(client);
+        }
+        if (flush) {
             flush(client);
-        } else {
-            packets.observeClient(client);
-            packets.flushDue();
+            return;
+        }
+        packets.flushDue();
+        synchronized (this) {
             if (!timing.active(DelayedValueQueue.nowMillis()) && packets.isEmpty()) discard();
         }
     }
 
-    private synchronized void send(PacketSendEvent.Pre event) {
-        if (player == null || DelayedValueQueue.isReplaying()) return;
+    private void send(PacketSendEvent.Pre event) {
+        if (event.isCancelled() || DelayedValueQueue.isReplaying()) return;
         Minecraft client = Minecraft.getInstance();
-        if (!sameContext(client)
-                || client.getConnection() == null
-                || event.connection() != client.getConnection().getConnection()) {
-            discard();
+        boolean active;
+        synchronized (this) {
+            active = player != null;
+        }
+        if (packets.deferSend(client, event.connection(), event.packet(), active)) {
+            event.cancel();
             return;
         }
-        packets.observe(event.connection(), client.level);
-        if (!ready(client) || packets.isFull() || LagPacketPolicy.mustFlushBefore(event.packet())) {
+        if (!client.isSameThread()) return;
+        if (!active) {
+            packets.flushClient(client);
+            return;
+        }
+        boolean flush;
+        synchronized (this) {
+            if (player == null) return;
+            if (!sameContext(client)
+                    || client.getConnection() == null
+                    || event.connection() != client.getConnection().getConnection()) {
+                discard();
+                return;
+            }
+            packets.observe(event.connection(), client.level);
+            flush = !ready(client)
+                    || packets.isFull()
+                    || LagPacketPolicy.mustFlushBefore(event.packet());
+        }
+        if (flush) {
             // Actions, especially the next STAB, follow all earlier positions/rotations.
             flush(client);
             return;
         }
         packets.flushDue();
-        if (!sameContext(client)) return;
-        long now = DelayedValueQueue.nowMillis();
-        if (!timing.active(now) && packets.isEmpty()) {
-            discard();
-            return;
+        synchronized (this) {
+            if (!sameContext(client)) return;
+            long now = DelayedValueQueue.nowMillis();
+            if (!timing.active(now) && packets.isEmpty()) {
+                discard();
+                return;
+            }
+            if (event.packet() instanceof ServerboundMovePlayerPacket) {
+                // New movement stays behind the tail while its delay decreases to zero.
+                if (packets.offer(event.packet(), timing.delayAt(now))) event.cancel();
+                else flush = true;
+            }
         }
-        if (event.packet() instanceof ServerboundMovePlayerPacket) {
-            // New movement stays behind the tail while its delay decreases to zero.
-            if (packets.offer(event.packet(), timing.delayAt(now))) event.cancel();
-            else flush(client);
-        }
+        if (flush) flush(client);
     }
 
-    private synchronized void receive(PacketReceiveEvent.Apply event) {
-        if (player == null) return;
+    private void receive(PacketReceiveEvent.Apply event) {
         Minecraft client = Minecraft.getInstance();
-        if (!sameContext(client) || event.listener() != client.getConnection()) {
-            discard();
-            return;
+        if (!client.isSameThread() || event.listener() != client.getConnection()) return;
+        PacketDelayQueue.settlePendingSends(client);
+        boolean flush;
+        synchronized (this) {
+            if (player == null) return;
+            if (!sameContext(client) || event.listener() != client.getConnection()) {
+                discard();
+                return;
+            }
+            if (event.packet() instanceof ClientboundPlayerPositionPacket
+                    || LagPacketPolicy.mustDiscardOnIncoming(event.packet())) {
+                // Never replay positions from before a teleport/correction into the new state.
+                discard();
+                return;
+            }
+            flush = LagPacketPolicy.mustFlushOnIncoming(client, event.packet())
+                    || event.packet() instanceof ClientboundDamageEventPacket damage
+                            && damage.entityId() == player.getId();
         }
-        if (event.packet() instanceof ClientboundPlayerPositionPacket
-                || LagPacketPolicy.mustDiscardOnIncoming(event.packet())) {
-            // Never replay positions from before a teleport/correction into the new state.
-            discard();
-        } else if (LagPacketPolicy.mustFlushOnIncoming(client, event.packet())
-                || event.packet() instanceof ClientboundDamageEventPacket damage
-                        && damage.entityId() == player.getId()) {
-            flush(client);
-        }
+        if (flush) flush(client);
     }
 
-    synchronized void flush(Minecraft client) {
-        player = null;
-        level = null;
-        spear = null;
-        timing.clear();
+    void flush(Minecraft client) {
+        PacketDelayQueue.settlePendingSends(client);
+        synchronized (this) {
+            player = null;
+            level = null;
+            spear = null;
+            timing.clear();
+        }
         packets.flushClient(client);
     }
 

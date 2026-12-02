@@ -58,6 +58,8 @@ final class ChamsHooks {
     }
 
     static boolean loadChamsItemRender(MethodNode method, String id) {
+        if (!ValueHooks.loadInvocationArgumentRemap(method, id + ".type", "getBuffer", 0))
+            return false;
         InsnList start = new InsnList();
         start.add(new LdcInsnNode(id));
         start.add(new VarInsnNode(Opcodes.ALOAD, 0));
@@ -78,6 +80,6 @@ final class ChamsHooks {
                                     "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"));
                     return end;
                 });
-        return ValueHooks.loadInvocationArgumentRemap(method, id + ".type", "getBuffer", 0);
+        return true;
     }
 }

@@ -24,54 +24,78 @@ final class NativeRuntimeSession {
     private ClassLoader runtimeGameLoader;
     private String dependencyManifest;
     private String dependencyHash;
+    private boolean starting;
 
     synchronized void configureDependencies(String manifest, String hash) {
         dependencyManifest = manifest;
         dependencyHash = hash;
     }
 
-    synchronized String startupStatus() {
-        if (runtime == null) return "WAITING:runtime-start";
+    String startupStatus() {
+        RuntimeLoader current;
+        ClassLoader gameLoader;
+        synchronized (this) {
+            current = runtime;
+            gameLoader = runtimeGameLoader;
+        }
+        if (current == null) return "WAITING:runtime-start";
         String status;
         try {
             status =
                     (String)
-                            runtime.bridge()
+                            current.bridge()
                                     .getClass()
                                     .getMethod("startupStatus")
-                                    .invoke(runtime.bridge());
+                                    .invoke(current.bridge());
         } catch (ReflectiveOperationException failure) {
-            return "FAILED:startup-status:" + failure;
+            status = "FAILED:startup-status:" + failure;
         }
-        if (!status.startsWith("READY:")) return status;
-        String hooks = transforms.readiness(runtimeGameLoader, true);
-        if (!hooks.startsWith("READY:")) return hooks;
-        int diagnostics = hooks.indexOf(';');
-        return diagnostics < 0 ? status : status + hooks.substring(diagnostics);
+        if (status.startsWith("READY:")) {
+            String hooks = transforms.readiness(gameLoader, true);
+            if (!hooks.startsWith("READY:")) status = hooks;
+            else {
+                int diagnostics = hooks.indexOf(';');
+                if (diagnostics >= 0) status += hooks.substring(diagnostics);
+            }
+        }
+        synchronized (this) {
+            return runtime == current ? status : "WAITING:runtime-start";
+        }
     }
 
     /** Starts the normal runtime after the native worker has identified the game loader. */
-    synchronized boolean startRuntime(
+    boolean startRuntime(
             String homeText,
             String outerJarText,
             ClassLoader gameLoader,
             String hardwareId,
             Class<?> gameAgentBridge,
             Class<?> gameRuntimeBridge) {
-        if (runtime != null) {
-            if (AgentBridge.isInstalled(runtime.bridge())) return true;
-            RuntimeLoader stale = runtime;
+        RuntimeLoader stale;
+        String manifest, hash;
+        synchronized (this) {
+            if (starting) return false;
+            if (runtime != null && !runtime.isReleased() && AgentBridge.isInstalled(runtime.bridge()))
+                return true;
+            starting = true;
+            stale = runtime;
             runtime = null;
-            try {
-                stale.close();
-            } catch (Exception failure) {
-                System.err.println(
-                        Branding.prefix()
-                                + " Stale native runtime did not close cleanly: "
-                                + failure);
-            }
+            runtimeGameLoader = null;
+            manifest = dependencyManifest;
+            hash = dependencyHash;
         }
+        RuntimeLoader candidate = null;
         try {
+            if (stale != null) {
+                try {
+                    stale.close();
+                } catch (Exception failure) {
+                    System.err.println(
+                            Branding.prefix()
+                                    + " Stale native runtime did not close cleanly: "
+                                    + failure);
+                }
+            }
             Path home = Path.of(homeText).toAbsolutePath().normalize();
             Path outerJar = Path.of(outerJarText).toAbsolutePath().normalize();
             GameBridgePayload.verifyBootstrapApi();
@@ -86,13 +110,19 @@ final class NativeRuntimeSession {
                             LoadMode.JVMTI,
                             gameLoader,
                             VersionMappings.version(),
-                            dependencyManifest,
-                            dependencyHash);
-            GameBridgePayload.bind(gameLoader, gameAgentBridge, gameRuntimeBridge, next.bridge());
-            RuntimeBridge previous = AgentBridge.install(next.bridge());
-            runtime = next;
-            runtimeGameLoader = gameLoader;
-            if (previous != RuntimeBridge.NOOP) previous.close();
+                            manifest,
+                            hash);
+            candidate = next;
+            next.onClosed(() -> runtimeClosed(next));
+            next.attachGameBinding(
+                    GameBridgePayload.bind(gameLoader, gameAgentBridge, gameRuntimeBridge, next.bridge()));
+            RuntimeBridge previous = next.installBootstrap();
+            if (previous != RuntimeBridge.NOOP && previous != next.bridge()) previous.close();
+            synchronized (this) {
+                if (next.isReleased()) throw new IllegalStateException("Native runtime closed during startup");
+                runtime = next;
+                runtimeGameLoader = gameLoader;
+            }
             log(
                     home,
                     "active: mode=JVMTI; apiLoader=bootstrap; gameLoader="
@@ -103,6 +133,13 @@ final class NativeRuntimeSession {
                     Branding.prefix() + " Native JVMTI runtime active; gameLoader=" + gameLoader);
             return true;
         } catch (Throwable failure) {
+            if (candidate != null) {
+                try {
+                    candidate.close();
+                } catch (Throwable cleanup) {
+                    if (failure != cleanup) failure.addSuppressed(cleanup);
+                }
+            }
             try {
                 log(Path.of(homeText).toAbsolutePath().normalize(), "start failed: " + failure);
             } catch (Throwable ignored) {
@@ -111,6 +148,18 @@ final class NativeRuntimeSession {
                     Branding.prefix() + " Native JVMTI runtime startup failed: " + failure);
             failure.printStackTrace(System.err);
             return false;
+        } finally {
+            synchronized (this) {
+                starting = false;
+            }
+        }
+    }
+
+    private void runtimeClosed(RuntimeLoader expected) {
+        synchronized (this) {
+            if (runtime != expected) return;
+            runtime = null;
+            runtimeGameLoader = null;
         }
     }
 

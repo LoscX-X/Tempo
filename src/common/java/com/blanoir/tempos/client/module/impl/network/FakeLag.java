@@ -79,6 +79,7 @@ public final class FakeLag extends ClientFeature {
                     .build();
 
     private boolean queueing;
+    private boolean flushRequested;
     private long startedAtMs;
     private long durationMs;
     private long resumeAtMs;
@@ -103,6 +104,20 @@ public final class FakeLag extends ClientFeature {
         EventBus.PACKET_SEND_PRE.register(
                 "FakeLag.packetSend",
                 event -> {
+                    if (event.isCancelled() || DelayedValueQueue.isReplaying()) return;
+                    Minecraft client = Minecraft.getInstance();
+                    var connection = client.getConnection();
+                    if (connection == null || connection.getConnection() != event.connection())
+                        return;
+                    if (packets.deferSend(
+                            client,
+                            event.connection(),
+                            event.packet(),
+                            isActive() || lowHealth.isQueueing() || random.isQueueing())) {
+                        event.cancel();
+                        return;
+                    }
+                    if (!client.isSameThread()) return;
                     if (handleOutgoing(event.connection(), event.packet())
                             || lowHealth.handleOutgoing(event.connection(), event.packet())
                             || random.handleOutgoing(event.connection(), event.packet())) {
@@ -114,13 +129,30 @@ public final class FakeLag extends ClientFeature {
                 event -> {
                     // Expanded children re-enter PRE individually. Preserve per-child mode order.
                     if (event.bundleExpansionRequested()) return;
+                    Minecraft client = Minecraft.getInstance();
+                    var connection = client.getConnection();
+                    if (connection == null || event.listener() != connection) return;
                     PacketAccess.forEachPacket(
                             event.packet(),
                             packet -> {
-                                handleIncoming(packet);
-                                lowHealth.handleIncoming(packet);
-                                random.handleIncoming(packet);
+                                if (!LagPacketPolicy.mustDiscardOnIncoming(packet)) return;
+                                PacketDelayQueue.discardSessionPrefix(connection.getConnection(), client.level);
+                                packets.discard();
+                                lowHealth.discardPackets();
+                                random.discardPackets();
                             });
+                });
+        EventBus.PACKET_RECEIVE_APPLY.register(
+                "FakeLag.packetApply",
+                event -> {
+                    Minecraft client = Minecraft.getInstance();
+                    if (!client.isSameThread() || event.listener() != client.getConnection()) return;
+                    // PacketUtils returned on its owner thread; the handler body has not run.
+                    // Bundle children publish APPLY themselves, so do not flatten here.
+                    PacketDelayQueue.settlePendingSends(client);
+                    handleIncoming(event.packet());
+                    lowHealth.handleIncoming(event.packet());
+                    random.handleIncoming(event.packet());
                 });
     }
 
@@ -129,10 +161,26 @@ public final class FakeLag extends ClientFeature {
         super.registerEvents();
         normalizeSettings();
         applyModeSelection(Minecraft.getInstance());
+        EventBus.CLIENT_CONTEXT_CHANGED.register(
+                "FakeLag.prefixContext",
+                event -> {
+                    var previous = event.previous();
+                    if (previous.connection() != null)
+                        PacketDelayQueue.discardSessionPrefix(
+                                previous.connection().getConnection(), previous.level());
+                });
         EventBus.TICK.register("FakeLag.tick", this::tick);
     }
 
     private void tick(TickEvent event) {
+        try {
+            tickState(event);
+        } finally {
+            flushRequested();
+        }
+    }
+
+    private void tickState(TickEvent event) {
         Minecraft client = event.client();
         synchronized (this.lock) {
             this.packets.observeClient(client);
@@ -159,6 +207,14 @@ public final class FakeLag extends ClientFeature {
 
     /** @return true when the original send must be cancelled. */
     public boolean handleOutgoing(Connection connection, Packet<?> packet) {
+        try {
+            return captureOutgoing(connection, packet);
+        } finally {
+            flushRequested();
+        }
+    }
+
+    private boolean captureOutgoing(Connection connection, Packet<?> packet) {
         if (DelayedValueQueue.isReplaying()) {
             return false;
         }
@@ -166,6 +222,7 @@ public final class FakeLag extends ClientFeature {
         synchronized (this.lock) {
             this.packets.observe(connection, Minecraft.getInstance().level);
             if (!constantActive() || !this.queueing) {
+                if (!this.packets.isEmpty()) flushLocked();
                 return false;
             }
 
@@ -183,6 +240,14 @@ public final class FakeLag extends ClientFeature {
     }
 
     public void handleIncoming(Packet<?> packet) {
+        try {
+            receiveState(packet);
+        } finally {
+            flushRequested();
+        }
+    }
+
+    private void receiveState(Packet<?> packet) {
         synchronized (this.lock) {
             if (LagPacketPolicy.mustDiscardOnIncoming(packet)) this.packets.discard();
             if (constantActive()
@@ -214,10 +279,12 @@ public final class FakeLag extends ClientFeature {
 
     /** Unload discards pending packets without modifying persisted mode settings. */
     public void discardPending() {
+        PacketDelayQueue.discardSessionPrefix();
         synchronized (this.lock) {
             this.packets.discard();
             stopLocked(DelayedValueQueue.nowMillis(), false);
         }
+        flushRequested();
         lowHealth.discardPending();
         random.discardPending();
     }
@@ -231,7 +298,16 @@ public final class FakeLag extends ClientFeature {
     }
 
     private void flushLocked() {
-        this.packets.flushClient(Minecraft.getInstance());
+        flushRequested = true;
+    }
+
+    private void flushRequested() {
+        boolean flush;
+        synchronized (this.lock) {
+            flush = flushRequested;
+            flushRequested = false;
+        }
+        if (flush) this.packets.flushClient(Minecraft.getInstance());
     }
 
     private static boolean ready(Minecraft client) {
@@ -240,23 +316,27 @@ public final class FakeLag extends ClientFeature {
 
     @Override
     public int setEnabled(Minecraft client, boolean value) {
+        PacketDelayQueue.settlePendingSends(client);
         this.masterEnabled.set(value);
         applyModeSelection(client);
         return showStatus(client);
     }
 
     public int setMode(Minecraft client, String value) {
+        PacketDelayQueue.settlePendingSends(client);
         this.mode.deserialize(value);
         applyModeSelection(client);
         return showStatus(client);
     }
 
     public int setDelay(Minecraft ignoredClient, int min, int max) {
+        PacketDelayQueue.settlePendingSends(Minecraft.getInstance());
         synchronized (this.lock) {
             this.delayMin.set(Math.min(min, max));
             this.delayMax.set(Math.max(min, max));
             stopLocked(DelayedValueQueue.nowMillis(), false);
         }
+        flushRequested();
         return 1;
     }
 
@@ -287,12 +367,14 @@ public final class FakeLag extends ClientFeature {
     }
 
     private void applyModeSelection(Minecraft client) {
+        PacketDelayQueue.settlePendingSends(client);
         boolean enabled = this.masterEnabled.get();
         String selected = this.mode.serialized();
         synchronized (this.lock) {
             this.constantEnabled.set(enabled && "constant".equals(selected));
             stopLocked(DelayedValueQueue.nowMillis(), false);
         }
+        flushRequested();
         ClientChat.withoutNoticesOnCurrentThread(
                 () -> {
                     lowHealth.setActive(client, enabled && "low_health".equals(selected));

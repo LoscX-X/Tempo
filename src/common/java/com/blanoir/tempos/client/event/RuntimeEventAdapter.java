@@ -20,6 +20,7 @@ import com.blanoir.tempos.client.event.tick.TickEndEvent;
 import com.blanoir.tempos.client.event.tick.TickEvent;
 import com.blanoir.tempos.client.event.world.BlockUpdateEvent;
 import com.blanoir.tempos.client.input.InputEventDispatcher;
+import com.blanoir.tempos.client.input.MouseMotionTracker;
 import com.blanoir.tempos.client.lifecycle.ActivationGate;
 import com.blanoir.tempos.client.manager.input.CombatInputController;
 import com.blanoir.tempos.client.manager.lease.RotationLease;
@@ -170,6 +171,7 @@ public final class RuntimeEventAdapter {
         WorldRenderDispatch.beginFrame();
         if (event.deltaTracker() instanceof DeltaTracker tracker) deltaTracker = tracker;
         double deltaSeconds = frameClock.nextDeltaSeconds();
+        MouseMotionTracker.advanceFrame(System.nanoTime());
         EventBus.FRAME.post(new FrameEvent(Minecraft.getInstance(), deltaSeconds));
         Settings.flushPending();
     }
@@ -210,6 +212,7 @@ public final class RuntimeEventAdapter {
             }
             Rotation manualRotation = RotationLease.manualRotation();
             if (event.kind() == RuntimeEvents.Kind.USE
+                    && !automated
                     && manualRotation != null
                     && player != null
                     && !RotationManager.same(

@@ -58,6 +58,7 @@ public final class PlacementRayPolicy {
                 new ClipContext(eye, end, ClipContext.Block.OUTLINE, fluid, client.player);
         BlockHitResult hit =
                 PlacementRaycast.clipBlocks(client.level, context, target, throughBlocks());
+        if (hit != null && hit.getType() == HitResult.Type.MISS) return hit;
         if (hit == null || entityBlocked(client, eye, hit.getLocation())) {
             return BlockHitResult.miss(end, Direction.UP, BlockPos.containing(end));
         }

@@ -79,7 +79,7 @@ public final class CombatInputController {
     }
 
     public static void releaseForward(Minecraft client, Owner owner) {
-        forwardSuppressors.remove(owner);
+        if (!forwardSuppressors.remove(owner)) return;
         if (valid(client) && forwardSuppressors.isEmpty()) {
             restorePhysicalState(client, client.options.keyUp);
         }
@@ -93,7 +93,7 @@ public final class CombatInputController {
     }
 
     public static void releaseSprint(Minecraft client, Owner owner) {
-        sprintSuppressors.remove(owner);
+        if (!sprintSuppressors.remove(owner)) return;
         if (valid(client) && sprintSuppressors.isEmpty()) {
             restorePhysicalState(client, client.options.keySprint);
         }
@@ -117,7 +117,7 @@ public final class CombatInputController {
     }
 
     public static void releaseAttack(Minecraft client, Owner owner) {
-        attackSuppressors.remove(owner);
+        if (!attackSuppressors.remove(owner)) return;
         if (valid(client) && attackSuppressors.isEmpty()) {
             restorePhysicalState(client, client.options.keyAttack);
         }
@@ -131,7 +131,7 @@ public final class CombatInputController {
     }
 
     public static void releaseJump(Minecraft client, Owner owner) {
-        jumpForcers.remove(owner);
+        if (!jumpForcers.remove(owner)) return;
         if (valid(client) && jumpForcers.isEmpty()) {
             restorePhysicalState(client, client.options.keyJump);
         }
@@ -163,7 +163,7 @@ public final class CombatInputController {
     }
 
     public static void releaseJumpPhysical(Minecraft client, Owner owner) {
-        jumpForcers.remove(owner);
+        if (!jumpForcers.remove(owner)) return;
         if (valid(client) && jumpForcers.isEmpty()) {
             KeyMapping mapping = client.options.keyJump;
             InputConstants.Key key = GameAccess.boundKey(mapping);

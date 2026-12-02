@@ -67,9 +67,10 @@ public final class VelocityPacketListener {
                     ? null
                     : new ClientboundSetEntityMotionPacket(motion.id(), transformed);
         }
+        var player = Minecraft.getInstance().player;
         if (packet instanceof net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket motion
-                && Minecraft.getInstance().player != null
-                && motion.id() == Minecraft.getInstance().player.getId()) {
+                && player != null
+                && motion.id() == player.getId()) {
             Vec3 transformed = Velocity.INSTANCE.transformExplosionVelocity(motion.impulse());
             return transformed == null ? null
                     : new net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket(motion.id(), transformed);

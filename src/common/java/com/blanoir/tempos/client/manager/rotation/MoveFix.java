@@ -96,11 +96,12 @@ public final class MoveFix {
     }
 
     private static State resolve(int tick) {
+        if (!enabled()) return State.inactive(tick);
         RotationManager.Decision decision = RotationManager.forMovement();
         return decision == null
                 ? State.inactive(tick)
                 : new State(
-                        enabled() && decision.correctMovement(),
+                        decision.correctMovement(),
                         decision.rotation().yaw(),
                         decision.owner(),
                         tick);

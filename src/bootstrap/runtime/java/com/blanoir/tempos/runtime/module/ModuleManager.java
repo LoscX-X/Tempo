@@ -45,6 +45,7 @@ public final class ModuleManager implements AutoCloseable {
     private final ConcurrentLinkedQueue<Path> reloadQueue = new ConcurrentLinkedQueue<>();
     private final java.util.Set<Path> queuedReloads = ConcurrentHashMap.newKeySet();
     private WatchService watchService;
+    private final java.util.Set<WatchKey> watchedKeys = new java.util.HashSet<>();
     private Thread watchThread;
     private Path builtinModule;
     private volatile boolean closed;
@@ -158,8 +159,9 @@ public final class ModuleManager implements AutoCloseable {
             return;
         }
         LoadedModule candidate = loadCandidate(source, cached, cachedLibraries, descriptor);
+        boolean previousEnabled = previous != null && previous.enabled;
         try {
-            if (previous != null && previous.enabled) {
+            if (previousEnabled) {
                 previous.disable();
             }
             candidate.enable();
@@ -170,7 +172,7 @@ public final class ModuleManager implements AutoCloseable {
             } catch (Throwable cleanup) {
                 failure.addSuppressed(cleanup);
             }
-            if (previous != null && !previous.enabled) {
+            if (previousEnabled && !previous.enabled) {
                 try {
                     previous.enable();
                 } catch (Throwable restore) {
@@ -317,17 +319,20 @@ public final class ModuleManager implements AutoCloseable {
 
     private void startWatcher() throws IOException {
         watchService = FileSystems.getDefault().newWatchService();
-        moduleDirectory.register(
-                watchService,
-                StandardWatchEventKinds.ENTRY_CREATE,
-                StandardWatchEventKinds.ENTRY_MODIFY,
-                StandardWatchEventKinds.ENTRY_DELETE);
+        watchedKeys.clear();
+        watchedKeys.add(
+                moduleDirectory.register(
+                        watchService,
+                        StandardWatchEventKinds.ENTRY_CREATE,
+                        StandardWatchEventKinds.ENTRY_MODIFY,
+                        StandardWatchEventKinds.ENTRY_DELETE));
         if (Files.isDirectory(libraryDirectory)) {
-            libraryDirectory.register(
-                    watchService,
-                    StandardWatchEventKinds.ENTRY_CREATE,
-                    StandardWatchEventKinds.ENTRY_MODIFY,
-                    StandardWatchEventKinds.ENTRY_DELETE);
+            watchedKeys.add(
+                    libraryDirectory.register(
+                            watchService,
+                            StandardWatchEventKinds.ENTRY_CREATE,
+                            StandardWatchEventKinds.ENTRY_MODIFY,
+                            StandardWatchEventKinds.ENTRY_DELETE));
         }
         watchThread =
                 Thread.ofPlatform()
@@ -369,7 +374,10 @@ public final class ModuleManager implements AutoCloseable {
                         }
                     }
                 }
-                if (!key.reset()) break;
+                if (!key.reset()) {
+                    watchedKeys.remove(key);
+                    if (watchedKeys.isEmpty()) break;
+                }
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 break;

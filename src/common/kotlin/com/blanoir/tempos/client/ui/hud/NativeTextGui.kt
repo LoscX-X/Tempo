@@ -42,6 +42,8 @@ internal object NativeTextGui {
 
     private fun clearBounds() = TemposHud.updateExternalBounds(Bounds.EMPTY, HudConfig.SCALE.get())
     fun reset() {
+        AdjustTextGui.reset()
+        AstralisTextGui.reset()
         FluxB14TextGui.reset()
         JelloTextGui.reset()
         Sigma411TextGui.reset()
@@ -58,6 +60,8 @@ internal object NativeTextGui {
         font?.close()
         font = null
         normalizedTags.clear()
+        AdjustTextGui.close()
+        AstralisTextGui.close()
         FluxB14TextGui.close()
         JelloTextGui.close()
         Sigma411TextGui.close()
@@ -74,6 +78,14 @@ internal object NativeTextGui {
         animationSeconds: Double,
         nameTheme: Theme?,
     ) {
+        if (HudConfig.isAdjustStyle()) {
+            AdjustTextGui.draw(canvas, backend, client, editing, seconds, animationSeconds)
+            return
+        }
+        if (HudConfig.isAstralisStyle()) {
+            AstralisTextGui.draw(canvas, backend, client, editing, seconds, animationSeconds)
+            return
+        }
         if (HudConfig.isRemixStyle()) {
             RemixTextGui.draw(canvas, backend, client, editing, seconds, animationSeconds)
             return

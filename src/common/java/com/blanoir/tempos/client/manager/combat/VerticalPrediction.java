@@ -93,8 +93,8 @@ public final class VerticalPrediction {
                             fallDistance -= velocityY;
                         }
                     }
-                    yOffset += velocityY;
                 }
+                yOffset += velocityY;
 
                 if (velocityY <= 0.0D && yOffset <= groundYOffset) {
                     yOffset = groundYOffset;

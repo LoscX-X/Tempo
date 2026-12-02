@@ -10,6 +10,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -68,7 +69,7 @@ final class GameBridgePayload {
         return result;
     }
 
-    static void bind(
+    static AutoCloseable bind(
             ClassLoader gameLoader,
             Class<?> gameAgentBridge,
             Class<?> gameRuntimeBridge,
@@ -83,7 +84,35 @@ final class GameBridgePayload {
                 adapter.getConstructor(MethodHandle[].class)
                         .newInstance((Object) RuntimeBridgeAdapter.handles(delegate));
         Method install = gameAgentBridge.getMethod("install", gameRuntimeBridge);
-        install.invoke(null, proxy);
+        OwnedBinding binding =
+                new OwnedBinding(gameAgentBridge.getMethod("uninstall", gameRuntimeBridge), proxy);
+        try {
+            install.invoke(null, proxy);
+            return binding;
+        } catch (ReflectiveOperationException | RuntimeException | Error failure) {
+            try {
+                binding.close();
+            } catch (ReflectiveOperationException | RuntimeException | Error cleanup) {
+                if (failure != cleanup) failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
+    }
+
+    private static final class OwnedBinding implements AutoCloseable {
+        private final Method uninstall;
+        private final Object proxy;
+        private final AtomicBoolean closed = new AtomicBoolean();
+
+        private OwnedBinding(Method uninstall, Object proxy) {
+            this.uninstall = uninstall;
+            this.proxy = proxy;
+        }
+
+        @Override
+        public void close() throws ReflectiveOperationException {
+            if (closed.compareAndSet(false, true)) uninstall.invoke(null, proxy);
+        }
     }
 
     static void verifyBootstrapApi() throws ClassNotFoundException {
