@@ -8,17 +8,23 @@ import com.blanoir.tempos.client.access.MinecraftClientAccess;
 import com.blanoir.tempos.client.chat.ClientChat;
 import com.blanoir.tempos.client.config.Settings;
 import com.blanoir.tempos.client.config.settings.BooleanSetting;
+import com.blanoir.tempos.client.config.settings.DoubleSetting;
 import com.blanoir.tempos.client.config.settings.IntSetting;
 import com.blanoir.tempos.client.config.settings.ModeSetting;
 import com.blanoir.tempos.client.config.settings.StringSetting;
 import com.blanoir.tempos.client.event.EventBus;
+import com.blanoir.tempos.client.event.EventPriority;
+import com.blanoir.tempos.client.event.network.PacketThread;
+import com.blanoir.tempos.client.lifecycle.ClientReady;
 import com.blanoir.tempos.client.manager.inventory.InventoryClickFailure;
 import com.blanoir.tempos.client.manager.inventory.InventoryClicks;
+import com.blanoir.tempos.client.manager.rotation.RotationManager;
 import com.blanoir.tempos.client.module.framework.ClientFeature;
 import com.blanoir.tempos.client.module.framework.ModuleCategory;
 import com.blanoir.tempos.client.module.framework.ModuleInfo;
 import com.blanoir.tempos.client.module.framework.ModuleModel.Setting;
 import com.blanoir.tempos.client.module.framework.SettingFactory;
+import com.blanoir.tempos.client.module.impl.world.cheststealer.ChestAura;
 import com.blanoir.tempos.client.module.impl.world.cheststealer.ChestLootSelection;
 import com.blanoir.tempos.client.module.impl.world.cheststealer.ChestStealPlan;
 
@@ -33,6 +39,15 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -65,7 +80,18 @@ public final class ChestStealer extends ClientFeature {
                     .defaultValue("legit")
                     .option("legit", "legit")
                     .option("blatant", "blatant")
+                    .option("aura", "aura")
                     .build();
+    private final DoubleSetting auraRange = new DoubleSetting.Builder()
+            .name("cheststealer.auraRange").defaultValue(4.5).range(1, 6).build();
+    private final IntSetting auraOpenDelayMinMs = new IntSetting.Builder()
+            .name("cheststealer.auraOpenDelayMinMs").defaultValue(200).range(0, 5000).build();
+    private final IntSetting auraOpenDelayMaxMs = new IntSetting.Builder()
+            .name("cheststealer.auraOpenDelayMaxMs").defaultValue(500).range(0, 5000).build();
+    private final IntSetting auraTurnSpeed = new IntSetting.Builder()
+            .name("cheststealer.auraTurnSpeed").defaultValue(40).range(1, 90).build();
+    private final BooleanSetting ghostHand =
+            new BooleanSetting.Builder().name("cheststealer.ghostHand").defaultValue(false).build();
     private final BooleanSetting autoClose =
             new BooleanSetting.Builder().name("cheststealer.autoClose").defaultValue(true).build();
     private final IntSetting closeDelayMinMs =
@@ -134,6 +160,8 @@ public final class ChestStealer extends ClientFeature {
     private boolean awaitingStart;
     private final ChestLootSelection selection = new ChestLootSelection();
     private final Object inventoryOwner = new Object();
+    private final ChestAura aura = new ChestAura();
+    private long valuesEpoch = Settings.valuesEpoch();
 
     private ChestStealer() {
         super("cheststealer", "ChestStealer");
@@ -142,18 +170,82 @@ public final class ChestStealer extends ClientFeature {
     @Override
     public void registerEvents() {
         InventoryClicks.init();
+        RotationManager.init();
         EventBus.CLIENT_CONTEXT_CHANGED.register(
-                "ChestStealer.context", event -> resetScreenState());
+                "ChestStealer.context", event -> resetModuleState());
+        EventBus.PLAYER_UPDATE.register(
+                "ChestStealer.aura", EventPriority.LOWEST,
+                event -> {
+                    refreshConfiguration();
+                    if (this.enabled.get() && auraMode()) {
+                        this.aura.update(event.client(), this.auraRange.get(), this.auraTurnSpeed.get(),
+                                this.auraOpenDelayMinMs.get(), this.auraOpenDelayMaxMs.get(),
+                                this.ghostHand.get());
+                    } else {
+                        this.aura.reset();
+                    }
+                });
+        EventBus.PACKET_SEND_POST.register(
+                "ChestStealer.auraSent", EventPriority.LOWEST, event -> {
+                    if (event.thread() != PacketThread.CLIENT) return;
+                    refreshConfiguration();
+                    if (this.enabled.get() && auraMode()) this.aura.sent(event);
+                });
+        EventBus.PACKET_RECEIVE_APPLY.register(
+                "ChestStealer.auraContents", event -> {
+                    Minecraft client = Minecraft.getInstance();
+                    if (!client.isSameThread() || event.listener() != client.getConnection()) return;
+                    refreshConfiguration();
+                    if (this.enabled.get() && auraMode()) this.aura.receive(event);
+                });
+        EventBus.USE_INPUT_PRE.register(
+                "ChestStealer.manualUse", EventPriority.HIGHEST, event -> this.aura.cancelRequest());
         EventBus.TICK.register(
                 "ChestStealer.tick",
                 event -> {
-                    if (!legitMode()) tick(event.client());
+                    refreshConfiguration();
+                    if (!timedMode()) tick(event.client());
                 });
         EventBus.FRAME.register(
                 "ChestStealer.frame",
                 event -> {
-                    if (legitMode()) tick(event.client());
+                    refreshConfiguration();
+                    if (this.enabled.get() && auraMode()) this.aura.observeFrame(event.client());
+                    else this.aura.reset();
+                    if (timedMode()) tick(event.client());
                 });
+    }
+
+    /** Ordinary use may reach the first storage block behind an entity, never through blocks. */
+    public BlockHitResult ghostHandHit(Minecraft client) {
+        if (!this.enabled.get()
+                || !this.ghostHand.get()
+                || !ClientReady.aliveGameplay(client)
+                || client.player.isSpectator()
+                || !client.isWindowActive()
+                || client.isPaused()
+                || client.getCameraEntity() != client.player
+                || !(client.hitResult instanceof EntityHitResult)) return null;
+        float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        Vec3 eye = client.player.getEyePosition(partial);
+        Vec3 end =
+                eye.add(client.player.getViewVector(partial).scale(client.player.blockInteractionRange()));
+        BlockHitResult hit =
+                client.level.clip(
+                        new ClipContext(
+                                eye,
+                                end,
+                                ClipContext.Block.OUTLINE,
+                                ClipContext.Fluid.NONE,
+                                client.player));
+        if (hit.getType() != HitResult.Type.BLOCK) return null;
+        var block = client.level.getBlockState(hit.getBlockPos()).getBlock();
+        return block instanceof ChestBlock
+                        || block instanceof EnderChestBlock
+                        || block instanceof BarrelBlock
+                        || block instanceof ShulkerBoxBlock
+                ? hit
+                : null;
     }
 
     private void tick(Minecraft client) {
@@ -194,7 +286,7 @@ public final class ChestStealer extends ClientFeature {
                     ? ThreadLocalRandom.current().nextInt(
                             Math.min(this.startDelayMinMs.get(), this.startDelayMaxMs.get()),
                             Math.max(this.startDelayMinMs.get(), this.startDelayMaxMs.get()) + 1)
-                    : legitMode() ? nextDelayMs() : 0;
+                    : timedMode() ? nextDelayMs() : 0;
             this.nextStealAtNanos = now + initialDelay * 1_000_000L;
             this.awaitingStart = true;
             this.selection.begin(handler, this.order.get());
@@ -211,7 +303,7 @@ public final class ChestStealer extends ClientFeature {
             return;
         }
 
-        if (!legitMode()) {
+        if (!timedMode()) {
             if (this.blatantStalled) {
                 resetCloseState();
                 return;
@@ -343,7 +435,7 @@ public final class ChestStealer extends ClientFeature {
     }
 
     private ChestLootSelection.Scan scan(Minecraft client, AbstractContainerMenu handler) {
-        return ChestLootSelection.scan(client, handler, legitMode(), this.smartLoot.get(), this::shouldSteal);
+        return ChestLootSelection.scan(client, handler, timedMode(), this.smartLoot.get(), this::shouldSteal);
     }
 
     private boolean shouldSteal(ItemStack stack) {
@@ -361,7 +453,8 @@ public final class ChestStealer extends ClientFeature {
             return;
         }
         var scan = scan(client, handler);
-        boolean finished = this.tookItems && !scan.wanted();
+        boolean finished = (this.tookItems || auraMode() && this.aura.initialContentsObserved(handler))
+                && !scan.wanted();
         boolean full = this.closeWhenFull.get() && scan.full();
         if (!scan.available().isEmpty() || !finished && !full) {
             resetCloseState();
@@ -371,7 +464,7 @@ public final class ChestStealer extends ClientFeature {
         // every waiting pass still rechecks contents so late slot updates resume looting.
         long now = System.nanoTime();
         if (this.closeAfterTick == Integer.MIN_VALUE) {
-            this.closeAfterTick = client.player.tickCount + (legitMode() ? 0 : 1);
+            this.closeAfterTick = client.player.tickCount + (timedMode() ? 0 : 1);
             int delay =
                     ThreadLocalRandom.current().nextInt(closeDelayMinMs(), closeDelayMaxMs() + 1);
             this.closeAtNanos = now + delay * 1_000_000L;
@@ -380,6 +473,26 @@ public final class ChestStealer extends ClientFeature {
                 || now - this.openedAtNanos < this.minimumOpenMs.get() * 1_000_000L)
             return;
         client.player.closeContainer();
+        this.aura.closed(handler);
+        resetScreenState();
+    }
+
+    private void refreshConfiguration() {
+        long current = Settings.valuesEpoch();
+        if (this.valuesEpoch == current) return;
+        this.valuesEpoch = current;
+        resetModuleState();
+        this.lockedItems.clear();
+        this.lockedItems.addAll(loadLockedItems());
+    }
+
+    private void resetModuleState() {
+        this.aura.reset();
+        resetScreenState();
+    }
+
+    private void resetForSettings() {
+        this.aura.cancelRequest();
         resetScreenState();
     }
 
@@ -427,7 +540,7 @@ public final class ChestStealer extends ClientFeature {
     @Override
     public int setEnabled(Minecraft client, boolean newEnabled) {
         this.enabled.set(newEnabled);
-        resetScreenState();
+        resetModuleState();
         ClientChat.send(client, "ChestStealer " + statusText() + ". Mode: " + modeName() + ".");
         return 1;
     }
@@ -439,7 +552,7 @@ public final class ChestStealer extends ClientFeature {
     public int setDelayRange(Minecraft ignoredClient, int minMs, int maxMs) {
         this.delayMinMs.set(Math.min(minMs, maxMs));
         this.delayMaxMs.set(Math.max(minMs, maxMs));
-        resetScreenState();
+        resetForSettings();
         return 1;
     }
 
@@ -461,20 +574,21 @@ public final class ChestStealer extends ClientFeature {
 
     public int setAll(Minecraft ignoredClient, boolean all) {
         this.all.set(all);
-        resetScreenState();
+        resetForSettings();
         return 1;
     }
 
     public int setMode(Minecraft client, String mode) {
         if (!this.mode.tryDeserialize(mode)) {
-            throw new IllegalArgumentException("ChestStealer mode must be legit or blatant.");
+            throw new IllegalArgumentException("ChestStealer mode must be legit, blatant or aura.");
         }
-        resetScreenState();
+        resetModuleState();
         return 1;
     }
 
     public int setAutoClose(Minecraft ignoredClient, boolean autoClose) {
         this.autoClose.set(autoClose);
+        this.aura.cancelRequest();
         resetCloseState();
         return 1;
     }
@@ -486,6 +600,7 @@ public final class ChestStealer extends ClientFeature {
     public int setCloseDelayRange(Minecraft ignoredClient, int minMs, int maxMs) {
         this.closeDelayMinMs.set(Math.min(minMs, maxMs));
         this.closeDelayMaxMs.set(Math.max(minMs, maxMs));
+        this.aura.cancelRequest();
         resetCloseState();
         return 1;
     }
@@ -500,6 +615,14 @@ public final class ChestStealer extends ClientFeature {
 
     public boolean legitMode() {
         return this.mode.get().equals("legit");
+    }
+
+    public boolean auraMode() {
+        return this.mode.get().equals("aura");
+    }
+
+    private boolean timedMode() {
+        return legitMode() || auraMode();
     }
 
     public boolean allItems() {
@@ -534,6 +657,7 @@ public final class ChestStealer extends ClientFeature {
                 this.lockedItems.stream()
                         .map(Identifier::toString)
                         .collect(Collectors.joining(",")));
+        this.aura.cancelRequest();
         resetCloseState();
     }
 
@@ -595,9 +719,32 @@ public final class ChestStealer extends ClientFeature {
                             "mode",
                             "Mode",
                             this::modeName,
-                            java.util.List.of("legit", "blatant"),
+                            java.util.List.of("legit", "blatant", "aura"),
                             this::setMode)
                     .withDefault("legit"),
+            this.auraRange.describe("aura_range", "Range", .1, (client, value) -> {
+                this.auraRange.set(value);
+                resetForSettings();
+                return 1;
+            }).visibleWhen(this::auraMode),
+            this.auraOpenDelayMinMs.describeStoredRange(
+                    "aura_open_delay_ms", "Open delay (ms)", this.auraOpenDelayMaxMs, 10,
+                    (client, low, high) -> {
+                        this.auraOpenDelayMinMs.set(Math.min(low, high));
+                        this.auraOpenDelayMaxMs.set(Math.max(low, high));
+                        resetForSettings();
+                        return 1;
+                    }).visibleWhen(this::auraMode),
+            this.auraTurnSpeed.describe("aura_turn_speed", "Turn speed", 1, (client, value) -> {
+                this.auraTurnSpeed.set(value);
+                resetForSettings();
+                return 1;
+            }).visibleWhen(this::auraMode),
+            ghostHand.describeStored("ghost_hand", "GhostHand", (client, value) -> {
+                this.ghostHand.set(value);
+                this.aura.cancelRequest();
+                return 1;
+            }),
             all.describeStored("all", "All", this::setAll),
             this.failureSetting(),
             autoClose.describeStored("auto_close", "Auto close", this::setAutoClose),
@@ -624,7 +771,7 @@ public final class ChestStealer extends ClientFeature {
                             (client, low, high) ->
                                     this.setDelayRange(client, (int) low, (int) high))
                     .withDefault(100, 150)
-                    .visibleWhen(this::legitMode),
+                    .visibleWhen(this::timedMode),
             SettingFactory.registryList(
                             "items",
                             "Items",
@@ -638,30 +785,30 @@ public final class ChestStealer extends ClientFeature {
             this.order.describe("order", "Order", (client, value) -> {
                 var before = this.order.get();
                 if (!this.order.tryDeserialize(value)) return 0;
-                if (before != this.order.get()) resetScreenState();
+                if (before != this.order.get()) resetForSettings();
                 return 1;
             }).visibleWhen(() -> this.advanced.get() == Advanced.SELECTION),
             this.smartLoot.describe("smart_loot", "Smart loot", (client, value) -> {
-                if (this.smartLoot.get() != value) { this.smartLoot.set(value); resetScreenState(); }
+                if (this.smartLoot.get() != value) { this.smartLoot.set(value); resetForSettings(); }
                 return 1;
             }).visibleWhen(() -> this.advanced.get() == Advanced.SELECTION),
             this.customStartDelay.describe("custom_start_delay", "Custom start delay", (client, value) -> {
-                if (this.customStartDelay.get() != value) { this.customStartDelay.set(value); resetScreenState(); }
+                if (this.customStartDelay.get() != value) { this.customStartDelay.set(value); resetForSettings(); }
                 return 1;
             }).visibleWhen(() -> this.advanced.get() == Advanced.TIMING),
             this.startDelayMinMs.describeStoredRange("start_delay_ms", "Start delay (ms)",
                     this.startDelayMaxMs, 1, (client, low, high) -> {
                         this.startDelayMinMs.set(Math.min(low, high));
                         this.startDelayMaxMs.set(Math.max(low, high));
-                        resetScreenState();
+                        resetForSettings();
                         return 1;
                     }).visibleWhen(() -> this.advanced.get() == Advanced.TIMING && this.customStartDelay.get()),
             this.minimumOpenMs.describe("minimum_open_ms", "Minimum open time (ms)", 10, (client, value) -> {
-                if (this.minimumOpenMs.get() != value) { this.minimumOpenMs.set(value); resetScreenState(); }
+                if (this.minimumOpenMs.get() != value) { this.minimumOpenMs.set(value); resetForSettings(); }
                 return 1;
             }).visibleWhen(() -> this.advanced.get() == Advanced.TIMING && this.autoClose.get()),
             this.closeWhenFull.describe("close_when_full", "Close when full", (client, value) -> {
-                if (this.closeWhenFull.get() != value) { this.closeWhenFull.set(value); resetScreenState(); }
+                if (this.closeWhenFull.get() != value) { this.closeWhenFull.set(value); resetForSettings(); }
                 return 1;
             }).visibleWhen(() -> this.advanced.get() == Advanced.TIMING && this.autoClose.get())
         };

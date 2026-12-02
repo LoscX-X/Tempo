@@ -38,6 +38,7 @@ import com.blanoir.tempos.client.module.impl.player.AutoSword;
 import com.blanoir.tempos.client.module.impl.player.AutoWeb;
 import com.blanoir.tempos.client.module.impl.render.xray.OreScanner;
 import com.blanoir.tempos.client.module.impl.world.AutoTool;
+import com.blanoir.tempos.client.module.impl.world.ChestStealer;
 import com.blanoir.tempos.client.module.impl.world.FastPlace;
 import com.blanoir.tempos.client.module.impl.world.scaffold.Scaffold;
 import com.blanoir.tempos.client.render.RenderRotationController;
@@ -290,7 +291,8 @@ public final class RuntimeEventAdapter {
             }
             client.hitResult = SilentPacketRotation.getSimulatedUseHit();
         } else {
-            var hit = FastPlace.INSTANCE.placementHit(client);
+            var hit = ChestStealer.INSTANCE.ghostHandHit(client);
+            if (hit == null) hit = FastPlace.INSTANCE.placementHit(client);
             if (hit != null) {
                 capture.manualUseActive = true;
                 capture.manualUseHit = client.hitResult;

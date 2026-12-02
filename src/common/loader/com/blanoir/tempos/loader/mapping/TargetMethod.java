@@ -95,6 +95,7 @@ public record TargetMethod(
         OBJECT_RETURN,
         OBJECT_ARGUMENT,
         OBJECT_INVOKE_RETURN,
+        INT_INVOKE_RETURN,
         NAMED_FLOAT_LOCAL,
         SPRINT_DECISIONS,
         YAW_RESULT,

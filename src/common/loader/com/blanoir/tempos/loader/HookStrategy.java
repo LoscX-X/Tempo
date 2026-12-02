@@ -225,6 +225,12 @@ record HookStrategy(
                                     RenderHooks.loadObjectInvocationReturn(method, target.id()),
                             bridgeCall("onObjectValue", false),
                             false);
+            case INT_INVOKE_RETURN ->
+                    new HookStrategy(
+                            (method, target) ->
+                                    RenderHooks.loadIntInvocationReturn(method, target.id()),
+                            bridgeCall("onObjectValue", false),
+                            false);
             case NAMED_FLOAT_LOCAL ->
                     new HookStrategy(
                             (method, target) ->

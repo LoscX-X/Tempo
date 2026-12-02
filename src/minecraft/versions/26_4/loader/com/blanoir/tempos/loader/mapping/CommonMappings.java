@@ -228,6 +228,12 @@ public final class CommonMappings {
                                 "()V",
                                 TargetMethod.HookKind.OBJECT_INVOKE_RETURN),
                         new TargetMethod(
+                                "render.autotool-hotbar-slot",
+                                List.of("net/minecraft/client/gui/Hud"),
+                                List.of("extractItemHotbar"),
+                                "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+                                TargetMethod.HookKind.INT_INVOKE_RETURN),
+                        new TargetMethod(
                                 "movement.living-ai-step",
                                 List.of("net/minecraft/world/entity/LivingEntity"),
                                 List.of("aiStep"),

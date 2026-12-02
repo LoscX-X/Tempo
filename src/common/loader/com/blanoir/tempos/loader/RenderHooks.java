@@ -214,6 +214,34 @@ final class RenderHooks {
         return true;
     }
 
+    /** Replaces only the selected-slot value read by a mapped HUD method. */
+    static boolean loadIntInvocationReturn(MethodNode method, String id) {
+        boolean changed = false;
+        for (AbstractInsnNode instruction : method.instructions.toArray()) {
+            if (!(instruction instanceof MethodInsnNode invocation)
+                    || !invocation.owner.equals("net/minecraft/world/entity/player/Inventory")
+                    || !invocation.name.equals("getSelectedSlot")
+                    || !invocation.desc.equals("()I")) continue;
+            int result = method.maxLocals++;
+            InsnList hook = new InsnList();
+            hook.add(new VarInsnNode(Opcodes.ISTORE, result));
+            hook.add(new LdcInsnNode(id));
+            hook.add((method.access & Opcodes.ACC_STATIC) == 0
+                    ? new VarInsnNode(Opcodes.ALOAD, 0) : new InsnNode(Opcodes.ACONST_NULL));
+            hook.add(new InsnNode(Opcodes.ACONST_NULL));
+            hook.add(new VarInsnNode(Opcodes.ILOAD, result));
+            hook.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/Integer", "valueOf",
+                    "(I)Ljava/lang/Integer;", false));
+            hook.add(call("onObjectValue",
+                    "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"));
+            hook.add(new TypeInsnNode(Opcodes.CHECKCAST, "java/lang/Number"));
+            hook.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/lang/Number", "intValue", "()I", false));
+            method.instructions.insert(instruction, hook);
+            changed = true;
+        }
+        return changed;
+    }
+
     /** Replaces the ItemStack returned by LocalPlayer#getMainHandItem inside a target method. */
     static boolean loadObjectInvocationReturn(MethodNode method, String id) {
         String invocationName = id.contains("hud") ? "getSelectedItem" : "getMainHandItem";

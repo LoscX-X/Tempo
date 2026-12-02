@@ -74,10 +74,10 @@ final class MainWindow extends Window {
         relayout();
     }
     boolean endSearch() {
-        boolean used = !search.value().isEmpty();
-        if (used || editing) {
-            search.value("");
+        boolean used = editing || !search.value().isEmpty();
+        if (used) {
             editing = false;
+            search.value("");
             search.visible(false);
             relayout();
         }

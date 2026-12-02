@@ -970,6 +970,52 @@
           "text": "Text GUI 新增 Remix R1.4 样式，提供 Rounded、Flat、Old、Test、Exhibition 五种外观、十种配色和六种排序，支持边框尺寸、颜色呼吸、模块列表与独立 Client 颜色；保留全部旧样式及 Tempos 默认。"
         }
       ]
+    },
+    {
+      "id": "2026-12-02-02",
+      "summary": "容器自动交互、静默工具、换装与界面优化",
+      "changes": [
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "ChestStealer 新增 GhostHand 子选项，可右键操作被玩家或其他实体挡住的箱子、木桶、末影箱和潜影盒；遵守实际交互距离及方块遮挡，默认关闭。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "AutoTool 新增 Silent 子选项，挖掘时实际使用快捷栏工具，同时保留原物品的第一人称显示、物品提示及热栏选择框；手动切槽优先，默认关闭。"
+        },
+        {
+          "type": "fix",
+          "scope": "client",
+          "text": "修复自动工具被搭桥等功能接管后退出时可能恢复到旧工具槽的问题，保留用户后续手动选槽，并清理已结束的旧控制链。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "ChestStealer 新增 Aura 模式，自动搜索、转向并打开附近存储容器，正常显示容器界面并沿用取物和关闭设置；支持范围、开箱间隔、转速及已开容器记忆，双箱只访问一次。GhostHand 可用于穿过实体遮挡，仍检查方块遮挡和实际交互距离。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "AutoArmor 新增 Advanced 点击设置，可选优先级或就近顺序、Tick/Frame 调度和按槽位距离附加等待；背包已满时可继续选择可执行的快捷栏升级，保留手动操作优先、旧装备和原有护甲保护。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "ClickGUI 分类面板支持右键标题栏展开或收起，也可左键右侧小三角；标题其余区域保留左键拖动，沿用已保存的分类折叠状态。"
+        },
+        {
+          "type": "fix",
+          "scope": "client",
+          "text": "ClickGUI 全局搜索改为先点击搜索按钮再输入，普通按字不再自动开始搜索；空或非空搜索首次按 Esc 退出搜索并清空筛选，再按 Esc 关闭界面。"
+        },
+        {
+          "type": "chore",
+          "scope": "client",
+          "text": "略微缩小双端范围滑条的两个圆点，保留原点击、拖动、滚轮及数值输入范围。"
+        }
+      ]
     }
   ]
 }

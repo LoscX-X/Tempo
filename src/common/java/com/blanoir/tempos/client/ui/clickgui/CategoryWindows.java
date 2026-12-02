@@ -20,7 +20,6 @@ public final class CategoryWindows implements GuiStyle {
         desktop = new FloatingDesktop(model, this);
         return desktop;
     }
-    public void focusSearch() { desktop.main.beginSearch(); }
     public boolean endSearch() { return desktop.main.endSearch(); }
     float pageLeft(float width) { return desktop.pageLeft(width); }
     float pageTop(float height) { return Math.clamp(desktop.main.top(),0,Math.max(0,desktop.height()-height)); }

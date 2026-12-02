@@ -63,7 +63,8 @@ public class Window extends Widget {
     @Override protected boolean input(UiEvent e) {
         if (e.kind == UiEvent.Kind.PRESS && e.y < y + headerHeight()) {
             if (e.button == 0 && close != null && e.x >= x + width - 17) { close.run(); return true; }
-            if (e.button == UiEvent.PRIMARY && canFold() && e.x >= x + width - (close == null ? 22 : 36)) {
+            if (canFold() && (e.button == UiEvent.SECONDARY
+                    || e.button == UiEvent.PRIMARY && e.x >= x + width - (close == null ? 22 : 36))) {
                 folded(!folded);
                 layoutChanged();
                 return true;

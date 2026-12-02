@@ -85,7 +85,6 @@ public final class CategoryScreen extends UiScreen {
         secondary = null;
         prefs.saveNumbers();
     }
-    @Override protected boolean acceptsTypeAhead() { return true; }
     @Override protected float fontSize() { return Theme.Floating.TEXT_SIZE; }
     @Override protected float contentScale() { return .85f; }
     @Override protected void beforeFrame() {
@@ -98,15 +97,6 @@ public final class CategoryScreen extends UiScreen {
     @Override protected float opacity(long now) { return fade.value(now); }
     @Override public boolean charTyped(CharacterEvent c) {
         if (suppressBoundCharacter || model.capturing()) { suppressBoundCharacter=false;return true; }
-        if (!tree.wantsText() && !tree.hasPopup() && !Character.isISOControl(c.codepoint())) {
-            if (secondary instanceof ModuleVisibilityFrame frame) tree.focus(frame.search());
-            else if (secondary instanceof ConfigProfilesFrame frame) tree.focus(frame.nameField());
-            else if (secondary instanceof YsmSelectorFrame frame) {
-                if (!frame.search().visible()) return false;
-                tree.focus(frame.search());
-            }
-            else style.focusSearch();
-        }
         return super.charTyped(c);
     }
     @Override public boolean keyPressed(KeyEvent event) {

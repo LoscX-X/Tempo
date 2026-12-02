@@ -7,6 +7,7 @@ import com.blanoir.tempos.client.event.input.MouseButtonEvent;
 import com.blanoir.tempos.client.event.input.MouseMotionEvent;
 import com.blanoir.tempos.client.event.input.MouseScrollEvent;
 import com.blanoir.tempos.client.module.framework.ModuleKeybinds;
+import com.blanoir.tempos.client.module.impl.world.AutoTool;
 import com.blanoir.tempos.client.module.impl.world.scaffold.Scaffold;
 import com.blanoir.tempos.client.ui.clickgui.ModuleGui;
 import com.blanoir.tempos.client.ui.clickgui.CategoryScreen;
@@ -72,7 +73,8 @@ public final class InputEventDispatcher implements AutoCloseable {
                 && MinecraftClientAccess.screen(client) == null) {
             for (int slot = 0; slot < client.options.keyHotbarSlots.length; slot++) {
                 if (client.options.keyHotbarSlots[slot].matches(keyEvent)
-                        && Scaffold.handleHotbarSwap(slot, 0)) {
+                        && (Scaffold.handleHotbarSwap(slot, 0)
+                                || AutoTool.INSTANCE.handleHotbarSwap(slot, 0))) {
                     bindingInputs.suppress(key);
                     event.control().cancel();
                     return;
@@ -140,7 +142,8 @@ public final class InputEventDispatcher implements AutoCloseable {
                 || MinecraftClientAccess.screen(client) != null
                 || event.yOffset() == 0.0D) return;
         int offset = event.yOffset() > 0.0D ? 1 : -1;
-        if (Scaffold.handleHotbarSwap(-1, offset)) event.control().cancel();
+        if (Scaffold.handleHotbarSwap(-1, offset)
+                || AutoTool.INSTANCE.handleHotbarSwap(-1, offset)) event.control().cancel();
     }
 
     public void mouseMove(RuntimeEvents.MouseMove event) {

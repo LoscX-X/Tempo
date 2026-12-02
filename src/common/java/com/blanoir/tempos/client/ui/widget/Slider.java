@@ -20,7 +20,7 @@ public final class Slider extends Widget {
     private final Change change;
     private final Anim lowPosition, highPosition;
     private final Anim lowHover = new Anim(0), highHover = new Anim(0);
-    private float lowRadius=3.5f, highRadius=3.5f, numericLeft, numericRightStart;
+    private float lowRadius, highRadius, numericLeft, numericRightStart;
     private double wheelCarry;
     private boolean wheelUpper;
     private int low, high, grabbed, startLow, startHigh;
@@ -34,6 +34,7 @@ public final class Slider extends Widget {
         this.title = title;
         caption = new SettingLabel(title);
         this.range = range;
+        lowRadius = highRadius = range ? 3 : 3.5f;
         this.change = change;
         first = BigDecimal.valueOf(min);
         step = BigDecimal.valueOf(increment);
@@ -111,7 +112,8 @@ public final class Slider extends Widget {
         if (a != lowDraw || b != highDraw) { lowDraw = a; highDraw = b; repaint(); }
         lowHover.to(near(a) || handle==Handle.LOW || handle==Handle.BOTH ? 1 : 0,now,Theme.HOVER_MS);
         highHover.to(range && (near(b) || handle==Handle.HIGH || handle==Handle.BOTH) ? 1 : 0,now,Theme.HOVER_MS);
-        float lr=3.5f+.5f*lowHover.value(now), hr=3.5f+.5f*highHover.value(now);
+        float radius=range ? 3 : 3.5f;
+        float lr=radius+.5f*lowHover.value(now), hr=radius+.5f*highHover.value(now);
         if (lr!=lowRadius || hr!=highRadius) { lowRadius=lr;highRadius=hr;repaint(); }
     }
     @Override protected void paint(WidgetCanvas c) {

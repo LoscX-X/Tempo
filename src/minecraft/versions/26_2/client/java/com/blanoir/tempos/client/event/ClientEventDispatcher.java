@@ -40,6 +40,7 @@ import com.blanoir.tempos.client.module.impl.render.Nickname;
 import com.blanoir.tempos.client.module.impl.render.NicknameShuffle;
 import com.blanoir.tempos.client.module.impl.render.Scoreboard;
 import com.blanoir.tempos.client.module.impl.render.xray.XrayTerrain;
+import com.blanoir.tempos.client.module.impl.world.AutoTool;
 import com.blanoir.tempos.client.module.impl.world.scaffold.Scaffold;
 import com.blanoir.tempos.client.render.VisualPresentation;
 import com.blanoir.tempos.client.render.animation.Animations;
@@ -85,6 +86,7 @@ public final class ClientEventDispatcher {
     public static boolean isActive(String id) {
         return switch (id) {
             case "placement.item-ray" -> PlacementRayPolicy.hasItemRay();
+            case "render.autotool-hotbar-slot" -> AutoTool.INSTANCE.silentActive();
             case "client.timer-speed" -> TimerManager.active(Minecraft.getInstance());
             case "render.antidebuff.blend", "render.antidebuff.fog", "render.antidebuff.sky" ->
                     AntiDebuff.INSTANCE.enabled();
@@ -311,7 +313,12 @@ public final class ClientEventDispatcher {
                 }
             }
             case "render.scaffold-item-spoof", "render.scaffold-hud-item-spoof" -> {
-                if (hook.value() instanceof ItemStack item) hook.value(Scaffold.spoofedItem(item));
+                if (hook.value() instanceof ItemStack item)
+                    hook.value(AutoTool.INSTANCE.spoofedItem(Scaffold.spoofedItem(item)));
+            }
+            case "render.autotool-hotbar-slot" -> {
+                if (hook.value() instanceof Number slot)
+                    hook.value(AutoTool.INSTANCE.spoofedSlot(slot.intValue()));
             }
             case "render.silent-aura-animation" -> {
                 if (hook.argument() instanceof Object[] values

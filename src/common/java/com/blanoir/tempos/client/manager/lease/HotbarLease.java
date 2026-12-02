@@ -19,6 +19,7 @@ public final class HotbarLease {
     private int restoreSlot = -1;
     private int leasedSlot = -1;
     private HotbarLease previous;
+    private HotbarLease restoreParent;
     private boolean cancelled;
 
     public HotbarLease(String owner, int priority) {
@@ -42,35 +43,65 @@ public final class HotbarLease {
         if (client == null || currentPlayer == null || slot < 0 || slot > 8) return false;
         synchronized (HotbarLease.class) {
             if (holder != null && holder != this && holder.priority >= priority) return false;
-            if (holder != null && holder != this) previous = holder;
+            if (holder != this) previous = holder;
             holder = this;
+            cancelled = false;
+            player = currentPlayer;
+            if (restoreSlot < 0) {
+                restoreSlot = currentPlayer.getInventory().getSelectedSlot();
+                restoreParent = previous != null && previous.player == currentPlayer
+                                && previous.leasedSlot == restoreSlot
+                        ? previous : null;
+            }
+            leasedSlot = slot;
         }
-        cancelled = false;
-        player = currentPlayer;
-        if (restoreSlot < 0) restoreSlot = currentPlayer.getInventory().getSelectedSlot();
-        leasedSlot = slot;
         select(client, slot);
         return true;
     }
 
     /** Called by input hooks when the user selects a slot while a lease is active. */
     public synchronized void userSelected(int slot) {
-        if (slot >= 0 && slot <= 8) restoreSlot = slot;
+        synchronized (HotbarLease.class) {
+            if (slot >= 0 && slot <= 8) {
+                restoreSlot = slot;
+                restoreParent = null;
+            }
+        }
     }
 
     public synchronized void userScrolled(int offset) {
-        if (restoreSlot >= 0 && offset != 0) restoreSlot = Math.floorMod(restoreSlot - offset, 9);
+        synchronized (HotbarLease.class) {
+            if (restoreSlot >= 0 && offset != 0) {
+                restoreSlot = Math.floorMod(restoreSlot - offset, 9);
+                restoreParent = null;
+            }
+        }
     }
 
     public synchronized ItemStack userStack(Minecraft client, ItemStack fallback) {
         var currentPlayer = client == null ? null : client.player;
-        return client != null && currentPlayer != null && restoreSlot >= 0 && restoreSlot <= 8
-                ? currentPlayer.getInventory().getItem(restoreSlot)
-                : fallback;
+        synchronized (HotbarLease.class) {
+            return client != null && currentPlayer != null && restoreSlot >= 0 && restoreSlot <= 8
+                    ? currentPlayer.getInventory().getItem(restoreSlot)
+                    : fallback;
+        }
+    }
+
+    /** Read the current owner's user slot without selecting an item or changing the lease. */
+    public synchronized int userSlot(Minecraft client, int fallback) {
+        var currentPlayer = client == null ? null : client.player;
+        synchronized (HotbarLease.class) {
+            return holder == this && currentPlayer != null && currentPlayer == player
+                            && restoreSlot >= 0 && restoreSlot <= 8
+                    ? restoreSlot
+                    : fallback;
+        }
     }
 
     public synchronized boolean active() {
-        return holder == this;
+        synchronized (HotbarLease.class) {
+            return holder == this;
+        }
     }
 
     public static synchronized boolean isHeld() {
@@ -87,12 +118,14 @@ public final class HotbarLease {
 
     public synchronized void release(Minecraft client) {
         var currentPlayer = client == null ? null : client.player;
-        if (holder == this
-                && currentPlayer != null
-                && currentPlayer == player
-                && restoreSlot >= 0) {
-            int current = currentPlayer.getInventory().getSelectedSlot();
-            if (current == leasedSlot) select(client, restoreSlot);
+        synchronized (HotbarLease.class) {
+            if (holder == this
+                    && currentPlayer != null
+                    && currentPlayer == player
+                    && restoreSlot >= 0) {
+                int current = currentPlayer.getInventory().getSelectedSlot();
+                if (current == leasedSlot) select(client, restoreSlot);
+            }
         }
         finish();
     }
@@ -105,6 +138,13 @@ public final class HotbarLease {
         boolean owned;
         synchronized (HotbarLease.class) {
             owned = holder == this;
+            // A cancelled parent must not leave its temporary tool as another owner's user slot.
+            for (HotbarLease lease = holder; lease != null; lease = lease.previous) {
+                if (lease.restoreParent == this && lease.player == player) {
+                    lease.restoreSlot = restoreSlot;
+                    lease.restoreParent = restoreParent;
+                }
+            }
             if (owned) {
                 HotbarLease next = previous;
                 while (next != null && next.cancelled) next = next.previous;
@@ -112,11 +152,12 @@ public final class HotbarLease {
             } else {
                 cancelled = true;
             }
+            if (owned) previous = null;
+            restoreSlot = -1;
+            restoreParent = null;
+            leasedSlot = -1;
+            player = null;
         }
-        if (owned) previous = null;
-        restoreSlot = -1;
-        leasedSlot = -1;
-        player = null;
     }
 
     private static void select(Minecraft client, int slot) {

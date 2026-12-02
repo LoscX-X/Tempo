@@ -2,7 +2,7 @@
  * AutoTool for Tempos.
  *
  * While mining a block the
- * best hotbar tool is selected and kept selected after mining stops.
+ * best hotbar tool is selected through a temporary lease. Silent keeps the user's item visible.
  */
 package com.blanoir.tempos.client.module.impl.world;
 
@@ -13,6 +13,7 @@ import com.blanoir.tempos.client.config.settings.BooleanSetting;
 import com.blanoir.tempos.client.config.settings.IntSetting;
 import com.blanoir.tempos.client.config.settings.ModeSetting;
 import com.blanoir.tempos.client.event.EventBus;
+import com.blanoir.tempos.client.event.EventPriority;
 import com.blanoir.tempos.client.manager.lease.HotbarLease;
 import com.blanoir.tempos.client.manager.placement.PlacementCoordinator;
 import com.blanoir.tempos.client.manager.targeting.Targeting;
@@ -63,6 +64,9 @@ public final class AutoTool extends ClientFeature {
                     .option(Mode.STATIC, "static")
                     .build();
 
+    private final BooleanSetting silent =
+            new BooleanSetting.Builder().name("autotool.silent").defaultValue(false).build();
+
     private final IntSetting staticSlot =
             new IntSetting.Builder().name("autotool.slot").defaultValue(0).range(0, 8).build();
 
@@ -91,6 +95,7 @@ public final class AutoTool extends ClientFeature {
     private int combatLockTicks;
     private int lastPlayerHurtTime;
     private boolean manualOverride;
+    private boolean appliedSilent;
     private final HotbarLease hotbar = new HotbarLease("AutoTool", HotbarLease.PRIORITY_TOOL);
 
     private AutoTool() {
@@ -99,7 +104,13 @@ public final class AutoTool extends ClientFeature {
 
     @Override
     public void registerEvents() {
-
+        EventBus.CLIENT_CONTEXT_CHANGED.register(
+                "AutoTool.context", EventPriority.HIGHEST, event -> {
+                    this.hotbar.release(this.appliedSilent ? event.client() : null);
+                    this.manualOverride = false;
+                    this.combatLockTicks = this.lastPlayerHurtTime = 0;
+                    this.appliedSilent = this.silent.get();
+                });
         EventBus.TICK.register(
                 "AutoTool.tick",
                 event -> {
@@ -109,13 +120,17 @@ public final class AutoTool extends ClientFeature {
     }
 
     private void tick(Minecraft client) {
-        if (!this.enabled.get() || !ClientReady.gameplay(client)) {
+        synchronizeSilentMode(client);
+        if (!this.enabled.get() || !ClientReady.gameplay(client)
+                || this.silent.get() && client.player.isDeadOrDying()) {
             this.hotbar.release(client);
             this.manualOverride = false;
             this.combatLockTicks = 0;
             this.lastPlayerHurtTime = 0;
             return;
         }
+
+        if (this.silent.get() && !client.options.keyAttack.isDown()) this.manualOverride = false;
 
         if (PlacementCoordinator.busy(PlacementCoordinator.Owner.ANTI_WEB)) {
             this.hotbar.release(client);
@@ -130,8 +145,7 @@ public final class AutoTool extends ClientFeature {
 
         updateCombatLock(client);
         if (this.notDuringCombat.get() && isInCombat(client)) {
-            // Combat only prevents a new automatic tool selection. The module
-            // never takes ownership of the old slot and therefore never swaps back.
+            if (this.silent.get()) this.hotbar.release(client);
             return;
         }
 
@@ -140,14 +154,56 @@ public final class AutoTool extends ClientFeature {
             if (this.manualOverride) return;
             int best = findBestToolSlot(client, state);
             if (best == -1 || best == client.player.getInventory().getSelectedSlot()) {
+                if (best == -1 && this.silent.get()) this.hotbar.release(client);
                 return;
             }
 
             this.hotbar.acquire(client, best);
         } else {
             this.hotbar.release(client);
-            this.manualOverride = false;
+            if (!this.silent.get() || !client.options.keyAttack.isDown()) this.manualOverride = false;
         }
+    }
+
+    private void synchronizeSilentMode(Minecraft client) {
+        boolean current = this.silent.get();
+        if (current == this.appliedSilent) return;
+        this.hotbar.release(client);
+        this.appliedSilent = current;
+    }
+
+    /** Rendering only reads this lease; mining and vanilla carried-item sync use the real slot. */
+    public boolean silentActive() {
+        return silentActive(Minecraft.getInstance());
+    }
+
+    private boolean silentActive(Minecraft client) {
+        return this.enabled.get() && this.silent.get() && this.appliedSilent
+                && this.hotbar.userSlot(client, -1) >= 0
+                && client.player.getInventory().getSelectedSlot() == this.hotbar.leasedSlot();
+    }
+
+    public ItemStack spoofedItem(ItemStack original) {
+        Minecraft client = Minecraft.getInstance();
+        return silentActive(client) ? this.hotbar.userStack(client, original) : original;
+    }
+
+    public int spoofedSlot(int original) {
+        Minecraft client = Minecraft.getInstance();
+        return silentActive(client) ? this.hotbar.userSlot(client, original) : original;
+    }
+
+    public boolean handleHotbarSwap(int slot, int offset) {
+        Minecraft client = Minecraft.getInstance();
+        if (!silentActive(client)) return false;
+        int requested = slot >= 0 && slot <= 8 ? slot
+                : offset != 0 ? Math.floorMod(this.hotbar.userSlot(client, -1)
+                        - Math.clamp(offset, -1, 1), 9) : -1;
+        if (requested < 0) return false;
+        this.hotbar.release(client);
+        client.player.getInventory().setSelectedSlot(requested);
+        this.manualOverride = true;
+        return true;
     }
 
     private BlockState miningBlockState(Minecraft client) {
@@ -361,6 +417,8 @@ public final class AutoTool extends ClientFeature {
                         + statusText()
                         + ", mode: "
                         + this.mode.serialized()
+                        + ", silent: "
+                        + toggleText(this.silent.get())
                         + ", slot: "
                         + this.staticSlot.get()
                         + ", ignoreDurability: "
@@ -374,7 +432,7 @@ public final class AutoTool extends ClientFeature {
                         + ", combatGrace: "
                         + this.combatGraceTicks.get()
                         + "t"
-                        + ", keepSelected: enabled, cobweb: shears > sword"
+                        + ", restoreUserSlot: enabled, cobweb: shears > sword"
                         + ". Usage: .tempos autotool <enable|disable|mode dynamic|static|slot 0-8|ignoredurability enable|disable|silktouch enable|disable|sneaking enable|disable|combat enable|disable|combatdelay 0-100>");
         return 1;
     }
@@ -395,6 +453,13 @@ public final class AutoTool extends ClientFeature {
     public int setMode(Minecraft client, String value) {
         this.mode.deserialize(value);
         ClientChat.send(client, "AutoTool mode set to " + this.mode.serialized() + ".");
+        return 1;
+    }
+
+    public int setSilent(Minecraft client, boolean value) {
+        this.silent.set(value);
+        synchronizeSilentMode(client);
+        ClientChat.send(client, "AutoTool silent " + toggleText(value) + ".");
         return 1;
     }
 
@@ -466,6 +531,7 @@ public final class AutoTool extends ClientFeature {
     protected Setting[] defineSettings() {
         return new Setting[] {
             mode.describeStored("mode", "Mode", this::setMode),
+            silent.describeStored("silent", "Silent", this::setSilent),
             staticSlot
                     .describeStored("slot", "Static slot", 1, this::setStaticSlot)
                     .visibleWhen(this::staticMode),
