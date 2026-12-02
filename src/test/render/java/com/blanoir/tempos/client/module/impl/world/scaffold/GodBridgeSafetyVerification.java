@@ -380,13 +380,32 @@ public final class GodBridgeSafetyVerification {
         motion.configure(
                 ScaffoldAimMotion.MotionProfile.DEFAULT, ScaffoldAimMotion.PointProfile.DEFAULT);
         require(
+                slowStart.equals(motion.pending(1)),
+                "Live settings must retain this tick's pending candidate");
+        require(
+                motion.accepts(1, slowStart),
+                "Live settings must retain this tick's sampled packet budget");
+        require(
                 motion.sample(1, target, .5, 85, 1).equals(slowStart),
                 "Live settings must not replace a candidate already frozen in this tick");
+        Rotation configuredNextTick = motion.sample(2, target, .5, 85, 1);
+        require(
+                configuredNextTick.yaw() > slowStart.yaw()
+                        && configuredNextTick.pitch() > slowStart.pitch(),
+                "The next tick must use live accelerations without confirming the old candidate");
         motion.rebase(new Rotation(0, 0));
         Rotation fastStart = motion.sample(2, target, .5, 85, 1);
         require(
                 fastStart.pitch() > slowStart.pitch() * 3 && fastStart.yaw() > slowStart.yaw(),
                 "The responsive defaults must turn both axes faster from rest");
+        require(
+                configuredNextTick.yaw() < fastStart.yaw()
+                        && configuredNextTick.pitch() < fastStart.pitch(),
+                "Live settings retain envelope smoothing and the original real sent base");
+        motion.invalidateCandidates();
+        require(
+                motion.pending(2) == null && !motion.accepts(2, fastStart),
+                "Explicit invalidation must still discard pending candidates and their budgets");
         int slowTicks = settlingTicks(slow, 2);
         int fastTicks = settlingTicks(ScaffoldAimMotion.MotionProfile.DEFAULT, 1);
         require(fastTicks < slowTicks, "Responsive defaults must settle a large turn sooner");

@@ -79,9 +79,10 @@ final class ScaffoldAimMotion {
 
     synchronized void configure(MotionProfile motionProfile, PointProfile pointProfile) {
         if (this.motionProfile.equals(motionProfile) && this.pointProfile.equals(pointProfile)) return;
+        // Preserve this tick's sampled angle/budget and real send history. Lifecycle/context
+        // invalidation remains explicit through invalidateCandidates().
         this.motionProfile = motionProfile;
         this.pointProfile = pointProfile;
-        invalidateCandidates();
     }
 
     synchronized void rebase(Rotation start) {
