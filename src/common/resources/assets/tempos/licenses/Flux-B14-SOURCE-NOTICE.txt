@@ -1,0 +1,37 @@
+Flux B14 TextGUI source reference
+
+The optional Flux B14 TextGUI style adapts layout and color formulas inspected
+statically from the file "Flux - Really clean.jar" in I2rys/DCMCHClients:
+https://github.com/I2rys/DCMCHClients/tree/main/Flux%20B14
+JAR SHA-256: b21bdb818df8174310f4584a78e37cdbfbbb2306b4b0c95ac2e3dd93dd832dc2
+
+The original client was not run. No original client classes, JARs, native
+libraries, fonts, account code or initialization code are distributed here.
+The adaptation uses Tempos rendering, module metadata and configuration.
+
+The mirror repository supplies the following license for its repository.
+This notice records that declaration; it does not establish the original
+Flux client's licensing or authorship.
+https://github.com/I2rys/DCMCHClients/blob/main/LICENSE
+
+MIT License
+
+Copyright (c) 2021 Trac3D1y
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -59,6 +59,10 @@ public final class UiFont implements AutoCloseable {
                 pixelMode ? "minecraft-ascii.ttf" : "inter-frozen-medium.otf",null,
                 pixelMode ? Metrics.PIXEL_HUD : Metrics.SMOOTH_HUD);
     }
+    /** Thin HUD text with the same em sizing and baseline rules as the regular HUD face. */
+    public static UiFont hudLightAtEm(UiBackend backend, float emSize) {
+        return new UiFont(backend,emSize,1,"inter-light.otf",null,Metrics.SMOOTH_HUD);
+    }
     private UiFont(UiBackend backend, float logicalSize, float guiScale, String file, UiFont atlasOwner, Metrics metrics) {
         if (!(guiScale > 0) || !(logicalSize > 0) || !Float.isFinite(guiScale * logicalSize))
             throw new IllegalArgumentException("Invalid UI font size");

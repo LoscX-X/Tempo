@@ -244,6 +244,31 @@ public final class CommonMappings {
                                 "()V",
                                 TargetMethod.HookKind.VOID_RETURN),
                         new TargetMethod(
+                                "render.freecam.align",
+                                List.of("net/minecraft/client/Camera"),
+                                List.of("alignWithEntity"),
+                                "(F)V",
+                                TargetMethod.HookKind.VOID_RETURN),
+                        new TargetMethod(
+                                "movement.step.height",
+                                List.of("net/minecraft/world/entity/LivingEntity"),
+                                List.of("maxUpStep"),
+                                "()F",
+                                TargetMethod.HookKind.FLOAT_RETURN),
+                        new TargetMethod(
+                                "movement.noslow.item_speed",
+                                List.of("net/minecraft/client/player/LocalPlayer"),
+                                List.of("itemUseSpeedMultiplier"),
+                                "()F",
+                                TargetMethod.HookKind.FLOAT_RETURN),
+                        new TargetMethod(
+                                "player.nofall.ground",
+                                List.of("net/minecraft/client/player/LocalPlayer"),
+                                List.of("sendPosition"),
+                                "()V",
+                                TargetMethod.HookKind.VERSION_SPECIFIC,
+                                com.blanoir.tempos.loader.NoFallHooks::loadSendPositionGround),
+                        new TargetMethod(
                                 "render.freelook.turn",
                                 List.of("net/minecraft/world/entity/Entity"),
                                 List.of("turn"),

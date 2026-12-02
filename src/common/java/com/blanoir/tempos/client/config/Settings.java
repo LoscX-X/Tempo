@@ -88,6 +88,7 @@ public final class Settings {
                         .sorted()
                         .forEach(key -> values.addProperty(key, properties.getProperty(key)));
                 ConfigStore.migrateNames(values);
+                ConfigStore.migrateAutoMlgValues(values);
                 if (existing != null) {
                     int suffix = 0;
                     Path backup;

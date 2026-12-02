@@ -19,6 +19,7 @@ import com.blanoir.tempos.client.module.framework.ModuleCategory;
 import com.blanoir.tempos.client.module.framework.ModuleInfo;
 import com.blanoir.tempos.client.module.framework.ModuleModel.Setting;
 import com.blanoir.tempos.client.module.framework.SettingFactory;
+import com.blanoir.tempos.client.module.impl.world.cheststealer.ChestLootSelection;
 import com.blanoir.tempos.client.module.impl.world.cheststealer.ChestStealPlan;
 
 import net.minecraft.IdentifierException;
@@ -35,7 +36,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.Arrays;
 import java.util.LinkedHashSet;
-import java.util.OptionalInt;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -96,6 +97,32 @@ public final class ChestStealer extends ClientFeature {
                     .range(0, 1000)
                     .build();
 
+    private enum Advanced { COLLAPSED, SELECTION, TIMING }
+
+    private final ModeSetting<Advanced> advanced = new ModeSetting.Builder<Advanced>()
+            .name("cheststealer.advanced").defaultValue(Advanced.COLLAPSED)
+            .option(Advanced.COLLAPSED, "collapsed").option(Advanced.SELECTION, "selection")
+            .option(Advanced.TIMING, "timing").build();
+    private final ModeSetting<ChestLootSelection.Order> order =
+            new ModeSetting.Builder<ChestLootSelection.Order>()
+                    .name("cheststealer.order").defaultValue(ChestLootSelection.Order.INDEX)
+                    .option(ChestLootSelection.Order.INDEX, "index")
+                    .option(ChestLootSelection.Order.NEAREST, "nearest")
+                    .option(ChestLootSelection.Order.RANDOM, "random")
+                    .option(ChestLootSelection.Order.SERPENTINE, "serpentine").build();
+    private final BooleanSetting smartLoot = new BooleanSetting.Builder()
+            .name("cheststealer.smartLoot").defaultValue(false).build();
+    private final BooleanSetting customStartDelay = new BooleanSetting.Builder()
+            .name("cheststealer.customStartDelay").defaultValue(false).build();
+    private final IntSetting startDelayMinMs = new IntSetting.Builder()
+            .name("cheststealer.startDelayMinMs").defaultValue(100).range(0, 1000).build();
+    private final IntSetting startDelayMaxMs = new IntSetting.Builder()
+            .name("cheststealer.startDelayMaxMs").defaultValue(150).range(0, 1000).build();
+    private final IntSetting minimumOpenMs = new IntSetting.Builder()
+            .name("cheststealer.minimumOpenMs").defaultValue(0).range(0, 5000).build();
+    private final BooleanSetting closeWhenFull = new BooleanSetting.Builder()
+            .name("cheststealer.closeWhenFull").defaultValue(false).build();
+
     private final Set<Identifier> lockedItems = loadLockedItems();
     private AbstractContainerMenu lastHandler;
     private long nextStealAtNanos;
@@ -103,6 +130,9 @@ public final class ChestStealer extends ClientFeature {
     private int closeAfterTick = Integer.MIN_VALUE;
     private long closeAtNanos;
     private boolean blatantStalled;
+    private long openedAtNanos;
+    private boolean awaitingStart;
+    private final ChestLootSelection selection = new ChestLootSelection();
     private final Object inventoryOwner = new Object();
 
     private ChestStealer() {
@@ -159,15 +189,33 @@ public final class ChestStealer extends ClientFeature {
             this.failure.reset();
             this.failureResumeAt = 0;
             this.lastHandler = handler;
-            this.nextStealAtNanos = now + nextDelayMs() * 1_000_000L;
+            this.openedAtNanos = now;
+            int initialDelay = this.customStartDelay.get()
+                    ? ThreadLocalRandom.current().nextInt(
+                            Math.min(this.startDelayMinMs.get(), this.startDelayMaxMs.get()),
+                            Math.max(this.startDelayMinMs.get(), this.startDelayMaxMs.get()) + 1)
+                    : legitMode() ? nextDelayMs() : 0;
+            this.nextStealAtNanos = now + initialDelay * 1_000_000L;
+            this.awaitingStart = true;
+            this.selection.begin(handler, this.order.get());
             this.tookItems = false;
             resetCloseState();
             this.blatantStalled = false;
         }
+        if (this.awaitingStart) {
+            if (now - this.nextStealAtNanos < 0L) return;
+            this.awaitingStart = false;
+        }
+        if (now < this.failureResumeAt) {
+            resetCloseState();
+            return;
+        }
 
         if (!legitMode()) {
-            if (now < this.failureResumeAt) return;
-            if (this.blatantStalled) return;
+            if (this.blatantStalled) {
+                resetCloseState();
+                return;
+            }
             if (this.closeAfterTick != Integer.MIN_VALUE) {
                 closeIfFinished(client, handler);
                 return;
@@ -177,8 +225,9 @@ public final class ChestStealer extends ClientFeature {
             return;
         }
 
-        OptionalInt slotIndex = findNextContainerSlotIndex(handler);
-        if (slotIndex.isEmpty()) {
+        var scan = scan(client, handler);
+        List<Integer> candidates = this.selection.ordered(handler, scan.available(), this.order.get());
+        if (candidates.isEmpty()) {
             closeIfFinished(client, handler);
             return;
         }
@@ -187,60 +236,68 @@ public final class ChestStealer extends ClientFeature {
             return;
         }
 
-        Slot source = handler.slots.get(slotIndex.getAsInt());
-        if (this.failure.beforeClick(client, handler, slotIndex.getAsInt(), this.inventoryOwner)) {
-            this.nextStealAtNanos = now + Math.max(50, nextDelayMs()) * 1_000_000L;
-            return;
+        int index = candidates.getFirst();
+        Slot source = handler.slots.get(index);
+        ItemStack expected = source.getItem().copy();
+        if (!InventoryClicks.acquire(this.inventoryOwner)) return;
+        boolean moved = false;
+        try {
+            if (this.failure.beforeClick(client, handler, index, this.inventoryOwner)) {
+                this.nextStealAtNanos = now + Math.max(50, nextDelayMs()) * 1_000_000L;
+                this.failureResumeAt = this.nextStealAtNanos;
+                return;
+            }
+            if (currentPlayer.containerMenu != handler || !handler.getCarried().isEmpty()
+                    || InventoryClicks.busyExcept(this.inventoryOwner)
+                    || !ItemStack.matches(expected, source.getItem())
+                    || !shouldSteal(expected) || !ChestLootSelection.canTransfer(client, handler, index, true)) {
+                this.failureResumeAt = now + Math.max(50, nextDelayMs()) * 1_000_000L;
+                return;
+            }
+            currentGameMode.handleContainerInput(
+                    handler.containerId, index, 0, ContainerInput.QUICK_MOVE, currentPlayer);
+            ItemStack after = source.getItem();
+            moved = currentPlayer.containerMenu == handler && handler.getCarried().isEmpty()
+                    && (after.isEmpty() || ItemStack.isSameItemSameComponents(after, expected)
+                            && after.getCount() < expected.getCount());
+            if (moved) {
+                this.tookItems = true;
+                this.selection.transferred(index);
+            }
+        } finally {
+            InventoryClicks.release(this.inventoryOwner);
         }
-        int before = source.getItem().getCount();
-        currentGameMode.handleContainerInput(
-                handler.containerId,
-                slotIndex.getAsInt(),
-                0,
-                ContainerInput.QUICK_MOVE,
-                currentPlayer);
-        this.tookItems |= source.getItem().getCount() < before;
-
         this.nextStealAtNanos = System.nanoTime() + nextDelayMs() * 1_000_000L;
-        closeIfFinished(client, handler);
+        if (moved) closeIfFinished(client, handler);
     }
 
     private void stealBlatant(Minecraft client, AbstractContainerMenu handler) {
         if (!InventoryClicks.acquire(this.inventoryOwner)) return;
         try {
-            int[] inventorySlots = new int[36];
-            Arrays.fill(inventorySlots, -1);
-            var sources = new java.util.ArrayList<Integer>();
-            for (int index = 0; index < handler.slots.size(); index++) {
-                Slot slot = handler.slots.get(index);
-                if (slot.container == client.player.getInventory()) {
-                    int inventoryIndex = slot.getContainerSlot();
-                    if (inventoryIndex >= 0 && inventoryIndex < 36)
-                        inventorySlots[inventoryIndex] = index;
-                } else if (slot.hasItem()
-                        && shouldSteal(slot.getItem())
-                        && slot.mayPickup(client.player)) {
-                    sources.add(index);
-                }
-            }
+            int[] inventorySlots = ChestLootSelection.playerSlots(handler, client.player.getInventory());
+            var sources = this.selection.ordered(handler, scan(client, handler).available(), this.order.get());
             var plan =
                     ChestStealPlan.build(
                             handler.slots.stream().map(slot -> slot.getItem().copy()).toList(),
                             inventorySlots,
-                            sources);
+                            sources,
+                            (index, item) -> ChestLootSelection.acceptsSwap(client, handler, index, item));
             // Native prediction updates each pair before the next pair in the same client tick.
             // A 36-stack batch uses at most 63 swaps (27 are internal hotbar shuttles).
             for (var action : plan) {
                 if (this.failure.beforeClick(client, handler, action.slot(), this.inventoryOwner)) {
+                    resetCloseState();
                     this.failureResumeAt =
                             System.nanoTime() + Math.max(50, nextDelayMs()) * 1_000_000L;
                     return;
                 }
                 if (!preparedSwap(client, handler, action)) {
                     this.blatantStalled = true;
+                    resetCloseState();
                     return;
                 }
                 this.tookItems |= action.fromContainer();
+                if (action.fromContainer()) this.selection.transferred(action.slot());
             }
         } finally {
             InventoryClicks.release(this.inventoryOwner);
@@ -249,25 +306,15 @@ public final class ChestStealer extends ClientFeature {
 
     private static boolean preparedSwap(
             Minecraft client, AbstractContainerMenu handler, ChestStealPlan.Swap action) {
-        if (client.player.containerMenu != handler || !handler.getCarried().isEmpty()) return false;
+        if (!swapReady(client, handler, action)) return false;
         Slot slot = handler.getSlot(action.slot()), hotbar = handler.getSlot(action.hotbarSlot());
-        if (!ItemStack.matches(slot.getItem(), action.beforeSlot())
-                || !ItemStack.matches(hotbar.getItem(), action.beforeHotbar())
-                || !slot.mayPickup(client.player)
-                || !hotbar.mayPickup(client.player)
-                || !action.beforeSlot().isEmpty() && !hotbar.mayPlace(action.beforeSlot())
-                || !action.beforeHotbar().isEmpty() && !slot.mayPlace(action.beforeHotbar()))
-            return false;
         // Survival middle click is CLONE/button 2, interpreted as MIDDLE/NOTHING by
         // Bukkit. It must target the very same slot as the following NUMBER_KEY/SWAP.
         // Creative CLONE creates a carried item, so creative uses only the real swap.
         if (!client.player.getAbilities().instabuild) {
             client.gameMode.handleContainerInput(
                     handler.containerId, action.slot(), 2, ContainerInput.CLONE, client.player);
-            if (client.player.containerMenu != handler
-                    || !handler.getCarried().isEmpty()
-                    || !ItemStack.matches(slot.getItem(), action.beforeSlot())
-                    || !ItemStack.matches(hotbar.getItem(), action.beforeHotbar())) return false;
+            if (!swapReady(client, handler, action)) return false;
         }
         client.gameMode.handleContainerInput(
                 handler.containerId,
@@ -280,19 +327,23 @@ public final class ChestStealer extends ClientFeature {
                 && ItemStack.matches(hotbar.getItem(), action.beforeSlot());
     }
 
-    private OptionalInt findNextContainerSlotIndex(AbstractContainerMenu handler) {
-        int playerInventoryStart = Math.max(0, handler.slots.size() - 36);
+    private static boolean swapReady(
+            Minecraft client, AbstractContainerMenu handler, ChestStealPlan.Swap action) {
+        if (client.player == null || client.gameMode == null
+                || client.player.containerMenu != handler || !handler.getCarried().isEmpty()) return false;
+        Slot slot = handler.getSlot(action.slot()), hotbar = handler.getSlot(action.hotbarSlot());
+        return slot.isActive() && hotbar.isActive()
+                && ItemStack.matches(slot.getItem(), action.beforeSlot())
+                && ItemStack.matches(hotbar.getItem(), action.beforeHotbar())
+                && slot.mayPickup(client.player) && hotbar.mayPickup(client.player)
+                && (action.beforeSlot().isEmpty() || hotbar.mayPlace(action.beforeSlot())
+                        && hotbar.getMaxStackSize(action.beforeSlot()) >= action.beforeSlot().getCount())
+                && (action.beforeHotbar().isEmpty() || slot.mayPlace(action.beforeHotbar())
+                        && slot.getMaxStackSize(action.beforeHotbar()) >= action.beforeHotbar().getCount());
+    }
 
-        for (int index = 0; index < playerInventoryStart; index++) {
-            Slot slot = handler.slots.get(index);
-            ItemStack stack = slot.getItem();
-
-            if (!stack.isEmpty() && shouldSteal(stack)) {
-                return OptionalInt.of(index);
-            }
-        }
-
-        return OptionalInt.empty();
+    private ChestLootSelection.Scan scan(Minecraft client, AbstractContainerMenu handler) {
+        return ChestLootSelection.scan(client, handler, legitMode(), this.smartLoot.get(), this::shouldSteal);
     }
 
     private boolean shouldSteal(ItemStack stack) {
@@ -303,16 +354,18 @@ public final class ChestStealer extends ClientFeature {
     private void closeIfFinished(Minecraft client, AbstractContainerMenu handler) {
         // Finish a real looting session; an opening menu can be temporarily empty
         // before its contents arrive. Failed/full-inventory clicks do not finish it.
-        if (!this.autoClose.get() || !this.tookItems) {
+        if (!this.autoClose.get() || this.blatantStalled || System.nanoTime() < this.failureResumeAt
+                || client.player.containerMenu != handler || !handler.getCarried().isEmpty()
+                || InventoryClicks.busyExcept(this.inventoryOwner)) {
             resetCloseState();
             return;
         }
-        for (int index = 0; index < handler.slots.size() - 36; index++) {
-            ItemStack stack = handler.slots.get(index).getItem();
-            if (!stack.isEmpty() && shouldSteal(stack)) {
-                resetCloseState();
-                return;
-            }
+        var scan = scan(client, handler);
+        boolean finished = this.tookItems && !scan.wanted();
+        boolean full = this.closeWhenFull.get() && scan.full();
+        if (!scan.available().isEmpty() || !finished && !full) {
+            resetCloseState();
+            return;
         }
         // Sample once after looting finishes. Keep Blatant's next-tick safeguard;
         // every waiting pass still rechecks contents so late slot updates resume looting.
@@ -323,7 +376,8 @@ public final class ChestStealer extends ClientFeature {
                     ThreadLocalRandom.current().nextInt(closeDelayMinMs(), closeDelayMaxMs() + 1);
             this.closeAtNanos = now + delay * 1_000_000L;
         }
-        if (client.player.tickCount - this.closeAfterTick < 0 || now - this.closeAtNanos < 0L)
+        if (client.player.tickCount - this.closeAfterTick < 0 || now - this.closeAtNanos < 0L
+                || now - this.openedAtNanos < this.minimumOpenMs.get() * 1_000_000L)
             return;
         client.player.closeContainer();
         resetScreenState();
@@ -334,6 +388,9 @@ public final class ChestStealer extends ClientFeature {
         this.failureResumeAt = 0;
         this.lastHandler = null;
         this.nextStealAtNanos = 0L;
+        this.openedAtNanos = 0L;
+        this.awaitingStart = false;
+        this.selection.reset();
         this.tookItems = false;
         resetCloseState();
         this.blatantStalled = false;
@@ -477,6 +534,7 @@ public final class ChestStealer extends ClientFeature {
                 this.lockedItems.stream()
                         .map(Identifier::toString)
                         .collect(Collectors.joining(",")));
+        resetCloseState();
     }
 
     private String lockedItemsText() {
@@ -574,7 +632,38 @@ public final class ChestStealer extends ClientFeature {
                             this::selectedItems,
                             this::setSelectedItems,
                             new com.google.gson.JsonArray())
-                    .visibleWhen(() -> !this.allItems())
+                    .visibleWhen(() -> !this.allItems()),
+            this.advanced.describe("advanced", "Advanced", (client, value) ->
+                    this.advanced.tryDeserialize(value) ? 1 : 0),
+            this.order.describe("order", "Order", (client, value) -> {
+                var before = this.order.get();
+                if (!this.order.tryDeserialize(value)) return 0;
+                if (before != this.order.get()) resetScreenState();
+                return 1;
+            }).visibleWhen(() -> this.advanced.get() == Advanced.SELECTION),
+            this.smartLoot.describe("smart_loot", "Smart loot", (client, value) -> {
+                if (this.smartLoot.get() != value) { this.smartLoot.set(value); resetScreenState(); }
+                return 1;
+            }).visibleWhen(() -> this.advanced.get() == Advanced.SELECTION),
+            this.customStartDelay.describe("custom_start_delay", "Custom start delay", (client, value) -> {
+                if (this.customStartDelay.get() != value) { this.customStartDelay.set(value); resetScreenState(); }
+                return 1;
+            }).visibleWhen(() -> this.advanced.get() == Advanced.TIMING),
+            this.startDelayMinMs.describeStoredRange("start_delay_ms", "Start delay (ms)",
+                    this.startDelayMaxMs, 1, (client, low, high) -> {
+                        this.startDelayMinMs.set(Math.min(low, high));
+                        this.startDelayMaxMs.set(Math.max(low, high));
+                        resetScreenState();
+                        return 1;
+                    }).visibleWhen(() -> this.advanced.get() == Advanced.TIMING && this.customStartDelay.get()),
+            this.minimumOpenMs.describe("minimum_open_ms", "Minimum open time (ms)", 10, (client, value) -> {
+                if (this.minimumOpenMs.get() != value) { this.minimumOpenMs.set(value); resetScreenState(); }
+                return 1;
+            }).visibleWhen(() -> this.advanced.get() == Advanced.TIMING && this.autoClose.get()),
+            this.closeWhenFull.describe("close_when_full", "Close when full", (client, value) -> {
+                if (this.closeWhenFull.get() != value) { this.closeWhenFull.set(value); resetScreenState(); }
+                return 1;
+            }).visibleWhen(() -> this.advanced.get() == Advanced.TIMING && this.autoClose.get())
         };
     }
 }

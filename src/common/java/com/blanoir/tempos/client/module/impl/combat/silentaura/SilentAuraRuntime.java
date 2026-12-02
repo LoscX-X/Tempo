@@ -27,6 +27,7 @@ public final class SilentAuraRuntime {
     private static boolean running;
     private static boolean stopping;
     private static String activeMode;
+    private static String activeTrajectory;
     private static boolean activeMatrix;
     private static boolean activePacketPlanner;
     private static int activePacketPlannerTicks;
@@ -57,7 +58,8 @@ public final class SilentAuraRuntime {
             return;
         }
         if (stopping) {
-            if (!ClientReady.world(client) || externallyPreempted()) {
+            if (!ClientReady.world(client) || externallyPreempted()
+                    || !AdvancedAimSettings.effectiveTrajectoryId().equals(activeTrajectory)) {
                 reset(client);
             } else {
                 finishTracking(client, deltaSeconds);
@@ -71,11 +73,13 @@ public final class SilentAuraRuntime {
         }
         running = true;
         if (!SilentAuraConfig.aimMode().equals(activeMode)
+                || !AdvancedAimSettings.effectiveTrajectoryId().equals(activeTrajectory)
                 || SilentAuraConfig.matrixCompatibility() != activeMatrix
                 || SilentAuraConfig.packetPlanner() != activePacketPlanner
                 || SilentAuraConfig.packetPlannerTicks() != activePacketPlannerTicks) {
             resetTargeting();
             activeMode = SilentAuraConfig.aimMode();
+            activeTrajectory = AdvancedAimSettings.effectiveTrajectoryId();
             activeMatrix = SilentAuraConfig.matrixCompatibility();
             activePacketPlanner = SilentAuraConfig.packetPlanner();
             activePacketPlannerTicks = SilentAuraConfig.packetPlannerTicks();
@@ -210,6 +214,7 @@ public final class SilentAuraRuntime {
                 && canApply(client)
                 && MODES.rotation().active()
                 && SilentAuraConfig.aimMode().equals(activeMode)
+                && AdvancedAimSettings.effectiveTrajectoryId().equals(activeTrajectory)
                 && SilentAuraConfig.matrixCompatibility() == activeMatrix
                 && SilentAuraConfig.packetPlanner() == activePacketPlanner
                 && SilentAuraConfig.packetPlannerTicks() == activePacketPlannerTicks;
@@ -317,6 +322,7 @@ public final class SilentAuraRuntime {
         var currentPlayer = client == null ? null : client.player;
         if (!shouldApplyRotation() || client == null || currentPlayer == null) return;
         MODES.packets().confirm(yaw, pitch);
+        MODES.rotation().confirmSent(currentPlayer.tickCount, yaw, pitch);
         if (SilentAuraConfig.learnedAssist() && !MODES.rotation().returning()) {
             MODES.learned().confirm(currentPlayer.tickCount, System.nanoTime(), yaw, pitch);
         }

@@ -1,11 +1,13 @@
 package com.blanoir.tempos.client.module.impl.misc.antibot;
 
+import com.blanoir.tempos.client.access.GameAccess;
 import com.blanoir.tempos.client.access.PacketAccess;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.HashMap;
@@ -17,12 +19,17 @@ import java.util.Set;
 
 /** Collects current player facts once per tick; target queries only read cached verdicts. */
 final class AntiBotState {
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+        EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
     private final Map<Integer, TrackedPlayer> trackedPlayers = new HashMap<>();
     private Object levelIdentity;
     private Object connectionIdentity;
     private Object localPlayerIdentity;
+    private AntiBotSettings.Policy policy;
+    private int sampledTick = Integer.MIN_VALUE;
 
-    void tick(Minecraft client) {
+    void tick(Minecraft client, AntiBotSettings.Policy currentPolicy) {
         synchronizeLevel(client);
         if (!AntiBot.INSTANCE.isEnabled() || client == null || client.player == null || client.level == null)
             return;
@@ -31,6 +38,15 @@ final class AntiBotState {
             reset();
             return;
         }
+        if (policy != null && !policy.equals(currentPolicy)) reset();
+        policy = currentPolicy;
+        int tick = client.player.tickCount;
+        if (tick < sampledTick) {
+            reset();
+            policy = currentPolicy;
+        }
+        if (sampledTick == tick) return;
+        sampledTick = tick;
 
         Map<String, Integer> profileNames = new HashMap<>();
         for (var info : connection.getOnlinePlayers()) {
@@ -48,7 +64,7 @@ final class AntiBotState {
                             ? 1
                             : 0;
             // Let movement evidence expire even when a player stops sending moves.
-            if (++tracked.evidenceTicks >= 20) {
+            if (++tracked.evidenceTicks >= policy.groundDecayTicks()) {
                 tracked.invalidGroundVl /= 2;
                 tracked.evidenceTicks = 0;
             }
@@ -58,7 +74,18 @@ final class AntiBotState {
                             player.getXRot(),
                             tracked.invalidGroundVl,
                             info == null,
-                            !name.isEmpty() && profileNames.getOrDefault(name, 0) > ownEntry));
+                            !name.isEmpty() && profileNames.getOrDefault(name, 0) > ownEntry,
+                            info != null && info.getLatency() == 0,
+                            info != null && info.getTeam() == null,
+                            !validProfileName(player.getGameProfile().name()),
+                            player.onGround(),
+                            GameAccess.isSwinging(player),
+                            !player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty(),
+                            wearingArmor(player),
+                            !policy.limitHistoryDistance()
+                                    || client.player.distanceToSqr(player)
+                                            <= policy.checkDistance() * policy.checkDistance()),
+                    policy);
         }
         trackedPlayers.keySet().retainAll(present);
     }
@@ -85,14 +112,18 @@ final class AntiBotState {
     }
 
     boolean isBot(Minecraft client, Player player) {
-        synchronizeLevel(client);
-        if (client == null || client.getConnection() == null) return false;
+        if (client == null || client.player == null || client.getConnection() == null
+                || client.level != levelIdentity || client.getConnection() != connectionIdentity
+                || client.player != localPlayerIdentity
+                || client.player.tickCount < sampledTick) return false;
         TrackedPlayer tracked = trackedPlayers.get(player.getId());
         return tracked != null && tracked.player == player && tracked.detector.isBot();
     }
 
     void reset() {
         trackedPlayers.clear();
+        policy = null;
+        sampledTick = Integer.MIN_VALUE;
     }
 
     private void synchronizeLevel(Minecraft client) {
@@ -111,6 +142,25 @@ final class AntiBotState {
 
     private static String normalizeName(String name) {
         return name == null ? "" : name.toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean validProfileName(String name) {
+        if (name == null || name.length() < 3 || name.length() > 16) return false;
+        for (int index = 0; index < name.length(); index++) {
+            char character = name.charAt(index);
+            if (!(character >= 'a' && character <= 'z'
+                    || character >= 'A' && character <= 'Z'
+                    || character >= '0' && character <= '9'
+                    || character == '_')) return false;
+        }
+        return true;
+    }
+
+    private static boolean wearingArmor(Player player) {
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            if (!player.getItemBySlot(slot).isEmpty()) return true;
+        }
+        return false;
     }
 
     private TrackedPlayer track(Player player) {

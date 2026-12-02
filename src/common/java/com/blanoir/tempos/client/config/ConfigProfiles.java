@@ -325,7 +325,7 @@ public final class ConfigProfiles {
                                 value.isJsonPrimitive()
                                         && value.getAsJsonPrimitive().isString()
                                         && value.getAsString().matches("#[0-9a-fA-F]{6}");
-                        case "text" ->
+                        case "text", "info" ->
                                 value.isJsonPrimitive() && value.getAsJsonPrimitive().isString();
                         case "item_list", "block_list", "entity_list", "mob_list" ->
                                 SettingFactory.valid(setting.type(), value);

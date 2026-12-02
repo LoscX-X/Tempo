@@ -91,7 +91,8 @@ public final class TemposHud {
         double clampedLeft = Math.max(0.0D, Math.min(screenWidth - width, left));
         double clampedTop = Math.max(0.0D, Math.min(screenHeight - height, top));
         HudConfig.POSITION_X.set((int) Math.round((clampedLeft + width) / nextScale));
-        HudConfig.POSITION_Y.set((int) Math.round(clampedTop / nextScale));
+        double anchoredY = HudConfig.isOpenAstolfoDown() ? screenHeight - height - clampedTop : clampedTop;
+        HudConfig.POSITION_Y.set((int) Math.round(anchoredY / nextScale));
     }
 
     public static int setUseThemeColor(boolean value) {
@@ -157,7 +158,8 @@ public final class TemposHud {
         double clampedLeft = Math.max(0.0D, Math.min(screenWidth - current.width(), left));
         double clampedTop = Math.max(0.0D, Math.min(screenHeight - current.height(), top));
         HudConfig.POSITION_X.set((int) Math.round((clampedLeft + current.width()) / scale));
-        HudConfig.POSITION_Y.set((int) Math.round(clampedTop / scale));
+        double anchoredY = HudConfig.isOpenAstolfoDown() ? screenHeight - current.height() - clampedTop : clampedTop;
+        HudConfig.POSITION_Y.set((int) Math.round(anchoredY / scale));
     }
 
     public static void resetEditorPosition() {

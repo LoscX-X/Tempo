@@ -1,5 +1,6 @@
 package com.blanoir.tempos.client.ui.hud
 
+import com.blanoir.tempos.client.module.framework.ModuleCategory
 import com.blanoir.tempos.client.module.framework.ModuleModel
 import com.blanoir.tempos.client.module.framework.ModuleRegistry
 import com.blanoir.tempos.client.module.framework.SettingFactory
@@ -32,12 +33,20 @@ internal object NativeTextGui {
     private var rowsDirty = true
     private var rowScale = Float.NaN
     private var rowPixelMode = false
+    private var rowStyle: HudConfig.TextGuiStyle? = null
+    private var rowBackground: HudConfig.NovolineBackground? = null
+    private var rowSuffix: HudConfig.NovolineSuffix? = null
 
     private var font: UiFont? = null
     private val gradient = IntArray(5)
 
     private fun clearBounds() = TemposHud.updateExternalBounds(Bounds.EMPTY, HudConfig.SCALE.get())
     fun reset() {
+        FluxB14TextGui.reset()
+        JelloTextGui.reset()
+        Sigma411TextGui.reset()
+        OpenAstolfoTextGui.reset()
+        RemixTextGui.reset()
         moduleEntries.clear()
         activeSnapshot = null
         sortedRows.clear()
@@ -49,6 +58,11 @@ internal object NativeTextGui {
         font?.close()
         font = null
         normalizedTags.clear()
+        FluxB14TextGui.close()
+        JelloTextGui.close()
+        Sigma411TextGui.close()
+        OpenAstolfoTextGui.close()
+        RemixTextGui.close()
     }
 
     fun draw(
@@ -60,17 +74,44 @@ internal object NativeTextGui {
         animationSeconds: Double,
         nameTheme: Theme?,
     ) {
+        if (HudConfig.isRemixStyle()) {
+            RemixTextGui.draw(canvas, backend, client, editing, seconds, animationSeconds)
+            return
+        }
+        if (HudConfig.isOpenAstolfoStyle()) {
+            OpenAstolfoTextGui.draw(canvas, backend, client, editing, seconds, animationSeconds)
+            return
+        }
+        if (HudConfig.isJelloStyle()) {
+            JelloTextGui.draw(canvas, backend, client, editing)
+            return
+        }
+        if (HudConfig.isSigma411Style()) {
+            Sigma411TextGui.draw(canvas, backend, client, editing, animationSeconds)
+            return
+        }
+        if (HudConfig.isFluxB14Style()) {
+            FluxB14TextGui.draw(canvas, backend, client, editing, seconds)
+            return
+        }
         val guiScale = client.window.guiScale.coerceAtLeast(1).toFloat()
         val hudScale = HudConfig.SCALE.get().toFloat()
         val physicalScale = guiScale * hudScale
+        val novoline = HudConfig.isNovolineStyle()
         val rowHeight = 11f * physicalScale
         val titleGap = 3.0f * physicalScale
-        val padding = 2.0f * physicalScale
+        val padding = if (novoline) NovolineTextGui.textInset(physicalScale) else 2.0f * physicalScale
         val barGap = 2.0f * physicalScale
         val barWidth = max(1.0f, 1.25f * physicalScale)
+        val rowPadding =
+            if (novoline) NovolineTextGui.rowPadding(physicalScale) else padding + barGap + barWidth
         val pixelMode = HudConfig.FONT_MODE.get() == HudConfig.HudFontMode.MINECRAFT
 
-        updateModuleEntries(if (editing || HudConfig.VISIBLE.get()) ModuleRegistry.enabledModules() else emptyList(), animationSeconds)
+        updateModuleEntries(
+            if (editing || HudConfig.VISIBLE.get()) ModuleRegistry.enabledModules() else emptyList(),
+            animationSeconds,
+            if (novoline) 6.7 else 16.0,
+        )
         if (!editing && moduleEntries.isEmpty()) {
             clearBounds()
             return
@@ -80,15 +121,22 @@ internal object NativeTextGui {
             font = UiFont.hudAtEm(backend, 8f * physicalScale, pixelMode)
         }
         val resources = requireNotNull(font)
-        val suffixFont = if (pixelMode) resources else resources.atSize(resources.size() * 14f / 16f)
+        val suffixFont =
+            if (pixelMode || novoline) resources else resources.atSize(resources.size() * 14f / 16f)
         val suffixBaselineOffset = resources.hudBaseline(rowHeight) - suffixFont.hudBaseline(rowHeight)
         val header =
             if ((editing || HudConfig.VISIBLE.get()) && HudConfig.SHOW_TITLE.get())
                 HudConfig.header(client)
             else ""
-        if (rowScale != physicalScale || rowPixelMode != pixelMode) {
+        if (rowScale != physicalScale || rowPixelMode != pixelMode ||
+            rowStyle != HudConfig.STYLE.get() ||
+            rowBackground != HudConfig.NOVOLINE_BACKGROUND.get() ||
+            rowSuffix != HudConfig.NOVOLINE_SUFFIX.get()) {
             rowScale = physicalScale
             rowPixelMode = pixelMode
+            rowStyle = HudConfig.STYLE.get()
+            rowBackground = HudConfig.NOVOLINE_BACKGROUND.get()
+            rowSuffix = HudConfig.NOVOLINE_SUFFIX.get()
             rowsDirty = true
             moduleEntries.values.forEach {
                 it.row = null
@@ -103,7 +151,7 @@ internal object NativeTextGui {
                         ?: run {
                             val name = entry.module.name()
                             val nameWidth = resources.width(name)
-                            val tag = entry.tag
+                            val tag = if (novoline) NovolineTextGui.suffix(entry.tag) else entry.tag
                             val separatorWidth =
                                 if (tag.isBlank()) 0.0f
                                 else resources.width(TAG_SEPARATOR)
@@ -117,7 +165,9 @@ internal object NativeTextGui {
                                         entry.reservedTagWidth =
                                             HudTagWidth.reserve(
                                                     entry.module.hudTag().widthSamples().map {
-                                                        normalizeTag(it)
+                                                        val normalized = normalizeTag(it)
+                                                        if (novoline) NovolineTextGui.suffix(normalized)
+                                                        else normalized
                                                     }
                                                 ) {
                                                     suffixFont.width(it)
@@ -142,9 +192,7 @@ internal object NativeTextGui {
                                     nameWidth +
                                         separatorWidth +
                                         stableTagWidth +
-                                        padding +
-                                        barGap +
-                                        barWidth,
+                                        rowPadding,
                                 )
                                 .also { entry.row = it }
                         }
@@ -161,7 +209,9 @@ internal object NativeTextGui {
             if (row.entry.positionRows != target) {
                 row.entry.positionRows =
                     if (row.entry.positionRows.isNaN()) target
-                    else Animation.approach(row.entry.positionRows, target, animationSeconds, 21.0)
+                    else Animation.approach(
+                        row.entry.positionRows, target, animationSeconds, if (novoline) 6.7 else 21.0,
+                    )
             }
         }
 
@@ -170,7 +220,7 @@ internal object NativeTextGui {
         val preview = "HUD Preview"
         val previewWidth =
             if (rows.isEmpty())
-                resources.width(preview) + 7.0f * physicalScale
+                resources.width(preview) + (if (novoline) rowPadding else 7.0f * physicalScale)
             else 0.0f
         val maximumWidth =
             max(1.0f, max(headerWidth, max(previewWidth, rows.firstOrNull()?.width ?: 0.0f)))
@@ -206,28 +256,42 @@ internal object NativeTextGui {
         val nameShadow = if (!shadow) 0 else if (hasPanel) 80 else 170
         val suffixShadow = if (shadow && !hasPanel) 170 else 0
         if (header.isNotBlank()) {
-            resources.hudText(
-                canvas,
-                header,
-                right - headerWidth,
-                y,
-                rowHeight,
-                ArgbColors.withAlpha(HudText.titleColor(), overallAlpha),
-                if (shadow) 170 else 0, null,
-            )
+            if (novoline) {
+                NovolineTextGui.drawTitle(
+                    canvas, resources, header, right - headerWidth, y, rowHeight,
+                    seconds, overallAlpha, if (shadow) 170 else 0,
+                )
+            } else {
+                resources.hudText(
+                    canvas,
+                    header,
+                    right - headerWidth,
+                    y,
+                    rowHeight,
+                    ArgbColors.withAlpha(HudText.titleColor(), overallAlpha),
+                    if (shadow) 170 else 0, null,
+                )
+            }
             y += titleHeight
         }
 
         if (rows.isEmpty() && editing) {
             val cardLeft = right - previewWidth
-            drawPanel(canvas, cardLeft, y, previewWidth, rowHeight, overallAlpha)
+            val previewColor =
+                if (novoline) NovolineTextGui.color(0, ModuleCategory.RENDER, seconds, overallAlpha)
+                else ArgbColors.withAlpha(HudText.hudNameColor(0, seconds), overallAlpha)
+            if (novoline) {
+                NovolineTextGui.drawPanel(
+                    canvas, cardLeft, right, y, rowHeight, null, physicalScale, previewColor, overallAlpha,
+                )
+            } else drawPanel(canvas, cardLeft, y, previewWidth, rowHeight, overallAlpha)
             resources.hudText(
                 canvas,
                 preview,
-                cardLeft + 3.0f * physicalScale,
+                cardLeft + (if (novoline) padding else 3.0f * physicalScale),
                 y,
                 rowHeight,
-                ArgbColors.withAlpha(HudText.hudNameColor(0, seconds), overallAlpha),
+                previewColor,
                 nameShadow, null,
             )
             return
@@ -235,11 +299,37 @@ internal object NativeTextGui {
 
         for (index in rows.indices) {
             val row = rows[index]
-            val eased = 1.0 - Math.pow(1.0 - row.entry.progress.coerceIn(0.0, 1.0), 3.0)
+            val progress = row.entry.progress.coerceIn(0.0, 1.0)
+            val eased = if (novoline) progress else 1.0 - Math.pow(1.0 - progress, 3.0)
             val visibleWidth = max(1.0f, row.width * eased.toFloat())
             val cardLeft = right - visibleWidth
             val rowY = y + row.entry.positionRows.toFloat() * rowHeight
             val animatedAlpha = min(overallAlpha, (overallAlpha * eased).toInt())
+            if (novoline) {
+                val color = NovolineTextGui.color(index, row.entry.module.category(), seconds, animatedAlpha)
+                val next = rows.getOrNull(index + 1)
+                val nextLeft = next?.let {
+                    right - max(1f, it.width * it.entry.progress.coerceIn(0.0, 1.0).toFloat())
+                }
+                NovolineTextGui.drawPanel(
+                    canvas, cardLeft, right, rowY, rowHeight, nextLeft, physicalScale, color, animatedAlpha,
+                )
+                canvas.pushClip(cardLeft, rowY, visibleWidth, rowHeight)
+                val textX = cardLeft + padding
+                val shadowAlpha = if (shadow) 170 else 0
+                resources.hudText(canvas, row.name, textX, rowY, rowHeight, color, shadowAlpha, null)
+                if (row.tag.isNotBlank()) {
+                    val tagX =
+                        textX + row.nameWidth + row.separatorWidth + row.stableTagWidth -
+                            row.actualTagWidth
+                    resources.hudText(
+                        canvas, row.tag, tagX, rowY, rowHeight,
+                        ArgbColors.withAlpha(0xFFAAAAAA.toInt(), animatedAlpha), shadowAlpha, null,
+                    )
+                }
+                canvas.popClip()
+                continue
+            }
             drawPanel(canvas, cardLeft, rowY, visibleWidth, rowHeight, animatedAlpha, eased)
             val textX = cardLeft + padding
             val barColor = if (nameTheme != null) {
@@ -289,6 +379,7 @@ internal object NativeTextGui {
     private fun updateModuleEntries(
         active: List<ModuleModel.Module>,
         animationSeconds: Double,
+        response: Double,
     ) {
         // HudPolicy reuses the list while membership stays unchanged. Dynamic tag text is still read every frame.
         if (active !== activeSnapshot) {
@@ -316,7 +407,7 @@ internal object NativeTextGui {
             entry.module = module
             entry.present = true
             if (entry.progress < 1.0) {
-                entry.progress = Animation.approach(entry.progress, 1.0, animationSeconds, 16.0)
+                entry.progress = Animation.approach(entry.progress, 1.0, animationSeconds, response)
             }
         }
         if (moduleEntries.size == active.size) return
@@ -324,7 +415,7 @@ internal object NativeTextGui {
         while (iterator.hasNext()) {
             val entry = iterator.next()
             if (entry.present) continue
-            entry.progress = Animation.approach(entry.progress, 0.0, animationSeconds, 16.0)
+            entry.progress = Animation.approach(entry.progress, 0.0, animationSeconds, response)
             if (entry.progress < 0.015) {
                 iterator.remove()
                 rowsDirty = true
@@ -395,7 +486,7 @@ internal object NativeTextGui {
         return if (horizontal) ArgbColors.withAlpha(HudText.hudNameColor(row, width.toDouble(), seconds), alpha) else color
     }
 
-    private fun safeTag(module: ModuleModel.Module): String {
+    internal fun safeTag(module: ModuleModel.Module): String {
         return try {
             normalizeTag(module.hudTag().text().get() ?: return "")
         } catch (_: RuntimeException) {

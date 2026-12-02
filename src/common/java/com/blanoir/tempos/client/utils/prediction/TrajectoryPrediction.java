@@ -202,6 +202,37 @@ public final class TrajectoryPrediction {
         return client.player.getBoundingBox().move(moveX, 0.0D, moveZ);
     }
 
+    /**
+     * A short, grounded local-input estimate. Input and its world-facing yaw
+     * must be known by the caller; this never invents a remote player's input
+     * or invokes movement events. The existing bounded horizontal integrator
+     * owns drag and block collision. This is an estimate, not vanilla replay.
+     */
+    public static Vec3 knownInputHorizontalPosition(
+            Minecraft client,
+            Player player,
+            Input input,
+            float movementYaw,
+            Vec3 observedVelocity,
+            double ticks) {
+        double horizon = Math.clamp(ticks, 0.0D, 2.0D);
+        if (horizon == 0.0D || input == null || !player.onGround()) {
+            return horizontalPosition(client, player, observedVelocity, Vec3.ZERO, horizon);
+        }
+        int forward = (input.forward() ? 1 : 0) - (input.backward() ? 1 : 0);
+        int strafe = (input.left() ? 1 : 0) - (input.right() ? 1 : 0);
+        Vec3 acceleration = Vec3.ZERO;
+        if (forward != 0 || strafe != 0) {
+            // Use the current local speed attribute only as an acceleration
+            // estimate; do not replace observed knockback with a fixed terminal
+            // walking/sprint speed. The short-window impulse stays bounded.
+            double strength = Math.clamp(player.getSpeed(), 0.0D, 0.08D) * (input.shift() ? 0.3D : 1.0D);
+            double yaw = adjustedYaw(movementYaw, forward, strafe) * Mth.DEG_TO_RAD;
+            acceleration = new Vec3(-Math.sin(yaw) * strength, 0.0D, Math.cos(yaw) * strength);
+        }
+        return horizontalPosition(client, player, observedVelocity, acceleration, horizon);
+    }
+
     private static float adjustedYaw(float yaw, float forward, float strafe) {
         if (forward < 0.0F) yaw += 180.0F;
         if (strafe != 0.0F) {

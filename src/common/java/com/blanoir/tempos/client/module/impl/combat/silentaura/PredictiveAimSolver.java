@@ -28,8 +28,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Existing Lock/Balance predictive point processing and frame rotation. Camera return is G.
  * The mode supplies configuration, profile, frame delta and its own AimState.
- * observe/solve update only that state; no event registration, module config lookup,
- * camera writes, attack decisions or packet submission occur here. Preserve call order and
+ * observe/solve update only that state; no event registration, camera writes,
+ * attack decisions or packet submission occur here. Preserve call order and
  * reset timing: branches consume random samples and carry prediction/crossing/orbit history.
  */
 public final class PredictiveAimSolver {
@@ -59,13 +59,27 @@ public final class PredictiveAimSolver {
             Minecraft client,
             LivingEntity target,
             double deltaSeconds) {
+        observe(state, profile, parameters, client, target, deltaSeconds, null);
+    }
+
+    static void observe(
+            AimState state,
+            AimProfile profile,
+            AimParameters parameters,
+            Minecraft client,
+            LivingEntity target,
+            double deltaSeconds,
+            AdaptiveAimStrategy strategy) {
         var currentPlayer = client.player;
-        MotionPrediction.Parameters predictionParameters = parameters.motionPredictionParameters();
+        MotionPrediction.Parameters predictionParameters =
+                strategy == null ? parameters.motionPredictionParameters()
+                        : strategy.targetParameters(parameters.motionPredictionParameters());
         if (!state.prediction.parameters().equals(predictionParameters)) {
             state.prediction = new MotionPrediction(predictionParameters);
         }
         state.prediction.observe(
                 currentPlayer.tickCount, target.position(), target.getDeltaMovement());
+        if (strategy != null) strategy.finishObservation(state, target);
         double frameDelta = Math.max(0.0D, Math.min(0.05D, deltaSeconds));
         double parameterBlend = Smoothing.exponentialResponse(12.0D, frameDelta);
         state.noiseStrength += (parameters.jitter() - state.noiseStrength) * parameterBlend;
@@ -82,13 +96,27 @@ public final class PredictiveAimSolver {
             Vec3 point,
             double deltaSeconds,
             boolean targetChanged) {
+        solve(state, profile, parameters, client, target, point, deltaSeconds, targetChanged, null);
+    }
+
+    static void solve(
+            AimState state,
+            AimProfile profile,
+            AimParameters parameters,
+            Minecraft client,
+            LivingEntity target,
+            Vec3 point,
+            double deltaSeconds,
+            boolean targetChanged,
+            AdaptiveAimStrategy strategy) {
         var currentPlayer = client.player;
         double frameDelta = Math.max(0.0D, Math.min(0.05D, deltaSeconds));
         double time = state.noiseTime;
         Vec3 eye = currentPlayer.getEyePosition();
         AABB targetBox = target.getBoundingBox();
         Vec3 relativeVelocity =
-                state.prediction.velocity().subtract(currentPlayer.getDeltaMovement());
+                state.prediction.velocity().subtract(
+                        strategy == null ? currentPlayer.getDeltaMovement() : strategy.localVelocity());
         double targetYawRate =
                 AimPrediction.yawRateDegrees(eye, targetBox.getCenter(), relativeVelocity);
         if (!state.crossingTarget && Math.abs(targetYawRate) > 0.01D) {
@@ -132,6 +160,7 @@ public final class PredictiveAimSolver {
         }
 
         if (state.crossingTarget) {
+            if (strategy != null) strategy.clearMotion();
             // A point inside an AABB has no stable look direction. As the eye
             // crosses its centre, atan2 changes side and the computed pitch can
             // dive toward the feet for one frame. Track only the stable
@@ -224,7 +253,7 @@ public final class PredictiveAimSolver {
         double remaining = AngleMath.angularDistance(state.yaw, state.pitch, baseRotation);
         // A new flick gets its own muscle strength; reusing one scale across
         // turns makes every turn's acceleration ramp identical.
-        if (remaining > 8.0D && !state.flickArmed) {
+        if (strategy == null && remaining > 8.0D && !state.flickArmed) {
             state.flickArmed = true;
             state.flickYawAccelScale = profile.sampleFlickYawScale();
             state.flickPitchAccelScale = profile.sampleFlickPitchScale();
@@ -232,10 +261,12 @@ public final class PredictiveAimSolver {
             state.flickArmed = false;
         }
         state.accelNoise =
-                1.0D
-                        + SeededMotionNoise.sample(time * 3.7D, state.motionSeed)
-                                * (profile.lock() ? 0.04D : 0.10D)
-                                * state.noiseStrength;
+                strategy != null
+                        ? 1.0D
+                        : 1.0D
+                                + SeededMotionNoise.sample(time * 3.7D, state.motionSeed)
+                                        * (profile.lock() ? 0.04D : 0.10D)
+                                        * state.noiseStrength;
         double angularSpeed = Math.hypot(state.yawVelocity, state.pitchVelocity);
         float pathDemand =
                 (float)
@@ -257,16 +288,18 @@ public final class PredictiveAimSolver {
         // A lower-body point means the selector could not see the preferred
         // upper region. Keep that exact exposed opening instead of wandering
         // the point back behind the block.
-        if (lowerBodyFallback) effectiveJitter = 0.0D;
+        if (lowerBodyFallback || strategy != null) effectiveJitter = 0.0D;
         Vec3 jitteredPoint =
-                HitboxJitter.insideHitbox(
-                        eye,
-                        point,
-                        target.getBoundingBox(),
-                        time,
-                        state.motionSeed,
-                        effectiveJitter,
-                        1.0D);
+                strategy != null
+                        ? point
+                        : HitboxJitter.insideHitbox(
+                                eye,
+                                point,
+                                target.getBoundingBox(),
+                                time,
+                                state.motionSeed,
+                                effectiveJitter,
+                                1.0D);
         if (!profile.lock()) {
             // Balance humanizes yaw/depth only. Pitch must represent actual
             // geometry, not a noise channel, otherwise a level target causes
@@ -284,14 +317,16 @@ public final class PredictiveAimSolver {
                         targetChanged,
                         bodyFloorFraction);
         Vec3 movingPoint =
-                leadAimPoint(
-                        state,
-                        profile,
-                        parameters,
-                        client,
-                        target,
-                        anchoredPoint,
-                        lowerBodyFallback);
+                strategy != null
+                        ? strategy.selectPoint(state, profile, parameters, client, target, anchoredPoint, lowerBodyFallback)
+                        : leadAimPoint(
+                                state,
+                                profile,
+                                parameters,
+                                client,
+                                target,
+                                anchoredPoint,
+                                lowerBodyFallback);
         double predictionStrength = Math.clamp(parameters.prediction(), 0.0D, 3.0D);
         double assist = Math.clamp(Math.abs(targetYawRate) / 8.0D * predictionStrength, 0.0D, 1.0D);
         // Motion feed-forward follows the changing bearing even when the
@@ -338,7 +373,7 @@ public final class PredictiveAimSolver {
         // offset is held in bursts. The deadzone on the offset keeps the
         // micro-drift from degenerating into a per-frame servo oscillation.
         Vec3 orbitCandidate =
-                profile.lock() || lowerBodyFallback
+                strategy != null || profile.lock() || lowerBodyFallback
                         ? movingPoint
                         : settledOrbit(
                                 state,
@@ -351,7 +386,7 @@ public final class PredictiveAimSolver {
                                 time,
                                 settle * (0.25D + 0.75D * state.pathJitterBlend));
         Vec3 offsetCandidate = orbitCandidate.subtract(movingPoint);
-        if (lowerBodyFallback) {
+        if (lowerBodyFallback || strategy != null) {
             state.heldOrbitOffset = Vec3.ZERO;
             state.nextAimSampleSeconds = time;
         } else if (targetChanged
@@ -406,7 +441,9 @@ public final class PredictiveAimSolver {
         double arriveEase = profile.arriveEase(settle, parameters.settledJitter());
         Rotation desiredRotation = AimAngles.rotationTo(eye, desiredPoint);
         AimProfile.Correction correction =
-                profile.correct(state.correction, desiredRotation, state.yaw, time, targetChanged);
+                strategy == null
+                        ? profile.correct(state.correction, desiredRotation, state.yaw, time, targetChanged)
+                        : new AimProfile.Correction(desiredRotation, 1.0D, 1.0D);
         desiredRotation = correction.rotation();
         desiredRotation =
                 applyAirbornePitchInertia(
@@ -419,6 +456,18 @@ public final class PredictiveAimSolver {
                         desiredPoint,
                         desiredRotation,
                         lowerBodyFallback);
+        desiredRotation =
+                AuraReachRecovery.recover(
+                        client, target, eye, point, desiredRotation, parameters.throughBlocks());
+        if (strategy != null) {
+            strategy.step(
+                    state, profile, parameters, client, target, desiredRotation, deltaSeconds,
+                    response * arriveEase,
+                    visibilityUrgency * (1.0D + assist * profile.yawAssistScale()),
+                    visibilityUrgency * (1.0D + assist * profile.pitchAssistScale()),
+                    lowerBodyFallback);
+            return;
+        }
         AimPursuitStep.stepToward(
                 state,
                 profile,

@@ -864,6 +864,107 @@
           "text": "移除 SilentAura 与 Scaffold 的 Debugger 开关、调试小窗及专用追踪代码。"
         }
       ]
+    },
+    {
+      "id": "2026-12-02-01",
+      "summary": "客户端高级设置、通用移动模块、Text GUI 与交互修复",
+      "changes": [
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "Text GUI 新增可选的 Novoline 样式，提供四种背景、四种参数后缀、五种配色和独立基础颜色设置，可调整标题、字体、阴影、透明度、位置与缩放；原有 Tempos 样式保留为独立选项并继续作为默认。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "Text GUI 新增 Flux B14 样式，提供 Default、Color、Monker 三种主题、Color 主题的色相/饱和度/亮度滑条和独立模块列表开关；标题、阴影、字体、位置与缩放沿用现有设置，Tempos 和 Novoline 样式继续保留。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "SilentAura 新增分组 Advanced 设置和可选 Adaptive、Curve 轨迹，支持双方运动响应、受限自机输入估计、角度权重混合与占比显示、分轴协调、反向制动和噪声衰减；保留 Balance、Lock、FullLock 及原 Predict 默认路径，收起分类不关闭已保存的高级设置。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "Scaffold 新增分组 Advanced 设置，支持面内选点偏好、普通与救援独立角度限制及普通平滑搭桥的可选曲线预转；Telly 同一跳的等待期限只保持或提前，起转后不退回等待，并可设置短暂丢面时的朝向保持时间。"
+        },
+        {
+          "type": "fix",
+          "scope": "client",
+          "text": "修正 SilentAura 在攻击范围边缘把可命中的表面方向改成范围内无法命中的方向的问题；保留原转向速度、实际攻击距离和遮挡检查。"
+        },
+        {
+          "type": "fix",
+          "scope": "client",
+          "text": "修正 Scaffold 平滑搭桥在零转角时可能一直等待新转角而不放置的问题；恢复朝向变化仍遵守原旋转预算，放置继续检查实际射线。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "Text GUI 新增 Jello 样式，采用白字与柔和阴影，提供独立模块列表开关和阴影透明度；原有样式和默认选择保留。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "Text GUI 新增 Sigma 4.11 样式，包含 Sigma/Jigsaw 列表、四种配色、两种字体与动画、参数后缀开关，以及彩虹饱和度、速度、宽度和固定颜色设置。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "Text GUI 新增 OpenAstolfo 样式，提供六种配色、三种动画、四种边框、宽度或字母排序、行间距、背景透明度和上下位置；底部列表可在 HUD 编辑器中拖动和缩放。"
+        },
+        {
+          "type": "fix",
+          "scope": "client",
+          "text": "修正 StructureLocate 等动态数值后缀在 Novoline 样式下未贴齐右边的问题，保留数字宽度预留以减少列表宽度跳动。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "ChestStealer 新增取物顺序、保守智能筛选和可选开箱等待、最短停留及满背包关闭设置；取物前核对实际容量与槽位权限，避免前面的不可放入物品挡住后续可取物品。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "InvManager 新增可选完整栈合并、自定义打开等待和整理完成后自动关闭；沿用槽位职责、特殊物品及人工操作保护，合并仅处理组件一致且完整放得下的物品。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "Velocity 新增 Reverse、Redirect、Reduce 主模式，Reduce 按受击窗口与真实攻击减速工作，并与 KeepSprint 配合；Advanced 支持地空与环境比例、零比例处理、处理间隔和受击响应，JumpReset 可配置触发间隔、冷却、伤害窗口、药效及落距条件；保留原有配置与默认。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "新增 Freecam 独立视点，提供水平、垂直速度与快慢倍率，身体继续保持正常物理；使用期间暂停正常点击交互和持续挖掘，并与 FreeLook 协调。默认关闭并开启 Hide from HUD，可在 ClickGUI 自行启用和调整。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "新增 Fly 的 Motion/Glide、Speed 的 Motion/Hop、可配置跨步高度的 Step、按使用类别调整倍率的 NoSlow，以及带落距、下降状态和落点预测条件的 NoFall。五个模块默认关闭并开启 Hide from HUD，均保留正常的 ClickGUI 入口。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "新增 InvWalk，可在背包、普通容器和潜影盒界面使用实际绑定的移动键，分别设置跳跃、潜行、疾跑与仅地面条件；配方书打开或文本框可输入时暂停。默认关闭并开启 Hide from HUD，可在 ClickGUI 自行调整。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "AntiBot 新增分组 Advanced 参数，可调整观察、连续确认、资料缺失、地面证据和角度容差，并可选资料、延迟、队伍及动作装备历史检查；保留原默认证据组合，新增单项检查默认关闭，证据消失后可撤销识别。"
+        },
+        {
+          "type": "fix",
+          "scope": "client",
+          "text": "修复 AutoMLG 与 NoFall 模块标识冲突导致的加载失败；分离两者开关，旧 AutoMLG 参数、按键和隐藏设置自动迁移。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "Text GUI 新增 Remix R1.4 样式，提供 Rounded、Flat、Old、Test、Exhibition 五种外观、十种配色和六种排序，支持边框尺寸、颜色呼吸、模块列表与独立 Client 颜色；保留全部旧样式及 Tempos 默认。"
+        }
+      ]
     }
   ]
 }

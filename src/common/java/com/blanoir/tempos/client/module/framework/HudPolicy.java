@@ -14,6 +14,8 @@ import java.util.Set;
 final class HudPolicy {
     private static final Set<String> HUD_HIDDEN_MODULES =
             Set.of("clickgui", "hud", "xraytargets", "chatprefix", "movefix");
+    private static final Set<String> DEFAULT_HIDDEN_MODULES =
+            Set.of("freecam", "nofall", "speed", "step", "noslow", "fly", "invwalk");
     private List<HudCandidate> hudCandidates = List.of();
     private volatile List<Module> enabledSnapshot = List.of();
 
@@ -39,7 +41,8 @@ final class HudPolicy {
         for (int index = 0; index < hudCandidates.size(); index++) {
             HudCandidate candidate = hudCandidates.get(index);
             Module module = candidate.module();
-            if (!safeEnabled(module.enabled()) || Settings.getBoolean(candidate.hiddenKey(), false))
+            if (!safeEnabled(module.enabled())
+                    || Settings.getBoolean(candidate.hiddenKey(), defaultHidden(module.id())))
                 continue;
             if (changed == null && (count >= previous.size() || previous.get(count) != module)) {
                 changed = new ArrayList<>(previous.size() + 1);
@@ -63,6 +66,10 @@ final class HudPolicy {
 
     static boolean hudVisible(Module module) {
         return !HUD_HIDDEN_MODULES.contains(module.id())
-                && !Settings.getBoolean("module." + module.id() + ".hide", false);
+                && !Settings.getBoolean("module." + module.id() + ".hide", defaultHidden(module.id()));
+    }
+
+    static boolean defaultHidden(String id) {
+        return DEFAULT_HIDDEN_MODULES.contains(id);
     }
 }

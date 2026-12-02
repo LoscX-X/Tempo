@@ -17,6 +17,128 @@ import java.util.List;
 final class HudConfig {
     private HudConfig() {}
 
+    enum TextGuiStyle {
+        TEMPOS,
+        NOVOLINE,
+        FLUX_B14,
+        JELLO,
+        SIGMA_4_11,
+        OPEN_ASTOLFO,
+        REMIX
+    }
+
+    enum RemixTheme {
+        ROUNDED,
+        FLAT,
+        OLD,
+        TEST,
+        EXHIBITION
+    }
+
+    enum RemixColorMode {
+        CLIENT,
+        WHITE,
+        RED,
+        GREEN,
+        BLUE,
+        PINK,
+        ORANGE,
+        RANDOM,
+        RAINBOW,
+        CATEGORY
+    }
+
+    enum RemixSorting {
+        ALPHABET,
+        LENGTH,
+        INVERSE,
+        RED,
+        GREEN,
+        BLUE
+    }
+
+    enum OpenAstolfoMode {
+        STATIC,
+        WAVY,
+        RAINBOW,
+        RAINBOW_2,
+        CATEGORY,
+        TRANS
+    }
+
+    enum OpenAstolfoAnimation {
+        OFF,
+        IN,
+        IN_VERTICAL
+    }
+
+    enum OpenAstolfoBar {
+        NONE,
+        LEFT,
+        RIGHT,
+        FULL
+    }
+
+    enum OpenAstolfoPosition {
+        UP,
+        DOWN
+    }
+
+    enum OpenAstolfoSort {
+        WIDTH,
+        ABC
+    }
+
+    enum Sigma411Mode {
+        SIGMA,
+        JIGSAW
+    }
+
+    enum Sigma411ColorMode {
+        RAINBOW,
+        RANDOM,
+        DEFAULT,
+        CATEGORY
+    }
+
+    enum Sigma411Font {
+        SIGMA,
+        VANILLA
+    }
+
+    enum Sigma411Animation {
+        SLIDE,
+        SMOOTH
+    }
+
+    enum FluxB14Theme {
+        DEFAULT,
+        COLOR,
+        MONKER
+    }
+
+    enum NovolineBackground {
+        BAR,
+        OUTLINE,
+        SIMPLE,
+        SPLIT
+    }
+
+    enum NovolineSuffix {
+        SIMPLE,
+        DASH,
+        BRACKET,
+        NONE
+    }
+
+    enum NovolineColorMode {
+        STATIC,
+        RAINBOW,
+        ASTOLFO,
+        DYNAMIC,
+        TYPE
+    }
+
     enum NameColorMode {
         FIXED,
         GRADIENT,
@@ -37,6 +159,310 @@ final class HudConfig {
 
     static final BooleanSetting VISIBLE =
             new BooleanSetting.Builder().name("featurehud.enabled").defaultValue(true).build();
+
+    static final ModeSetting<TextGuiStyle> STYLE =
+            new ModeSetting.Builder<TextGuiStyle>()
+                    .name("featurehud.style")
+                    .defaultValue(TextGuiStyle.TEMPOS)
+                    .option(TextGuiStyle.TEMPOS, "tempos")
+                    .option(TextGuiStyle.NOVOLINE, "novoline")
+                    .option(TextGuiStyle.FLUX_B14, "flux_b14")
+                    .option(TextGuiStyle.JELLO, "jello")
+                    .option(TextGuiStyle.SIGMA_4_11, "sigma_4_11")
+                    .option(TextGuiStyle.OPEN_ASTOLFO, "open_astolfo")
+                    .option(TextGuiStyle.REMIX, "remix")
+                    .build();
+
+    static final ModeSetting<RemixTheme> REMIX_THEME =
+            new ModeSetting.Builder<RemixTheme>()
+                    .name("featurehud.remix.theme")
+                    .defaultValue(RemixTheme.ROUNDED)
+                    .option(RemixTheme.ROUNDED, "rounded")
+                    .option(RemixTheme.FLAT, "flat")
+                    .option(RemixTheme.OLD, "old")
+                    .option(RemixTheme.TEST, "test")
+                    .option(RemixTheme.EXHIBITION, "exhibition")
+                    .build();
+
+    static final ModeSetting<RemixColorMode> REMIX_COLOR_MODE =
+            new ModeSetting.Builder<RemixColorMode>()
+                    .name("featurehud.remix.colorMode")
+                    .defaultValue(RemixColorMode.CLIENT)
+                    .option(RemixColorMode.CLIENT, "client")
+                    .option(RemixColorMode.WHITE, "white")
+                    .option(RemixColorMode.RED, "red")
+                    .option(RemixColorMode.GREEN, "green")
+                    .option(RemixColorMode.BLUE, "blue")
+                    .option(RemixColorMode.PINK, "pink")
+                    .option(RemixColorMode.ORANGE, "orange")
+                    .option(RemixColorMode.RANDOM, "random")
+                    .option(RemixColorMode.RAINBOW, "rainbow")
+                    .option(RemixColorMode.CATEGORY, "category")
+                    .build();
+
+    static final ModeSetting<RemixSorting> REMIX_SORTING =
+            new ModeSetting.Builder<RemixSorting>()
+                    .name("featurehud.remix.sorting")
+                    .defaultValue(RemixSorting.LENGTH)
+                    .option(RemixSorting.ALPHABET, "alphabet")
+                    .option(RemixSorting.LENGTH, "length")
+                    .option(RemixSorting.INVERSE, "inverse")
+                    .option(RemixSorting.RED, "red")
+                    .option(RemixSorting.GREEN, "green")
+                    .option(RemixSorting.BLUE, "blue")
+                    .build();
+
+    static final DoubleSetting REMIX_BORDER_SIZE =
+            new DoubleSetting.Builder()
+                    .name("featurehud.remix.borderSize")
+                    .defaultValue(1.0D)
+                    .range(0.0D, 5.0D)
+                    .build();
+
+    static final BooleanSetting REMIX_BREATHING =
+            new BooleanSetting.Builder()
+                    .name("featurehud.remix.breathing")
+                    .defaultValue(true)
+                    .build();
+
+    static final BooleanSetting REMIX_MODLIST =
+            new BooleanSetting.Builder()
+                    .name("featurehud.remix.modlist")
+                    .defaultValue(true)
+                    .build();
+
+    static final StringSetting REMIX_CLIENT_COLOR =
+            new StringSetting.Builder()
+                    .name("featurehud.remix.clientColor")
+                    .defaultValue("#2ecc71")
+                    .build();
+
+    static final ModeSetting<OpenAstolfoAnimation> OPEN_ASTOLFO_ANIMATION =
+            new ModeSetting.Builder<OpenAstolfoAnimation>()
+                    .name("featurehud.openAstolfo.animation")
+                    .defaultValue(OpenAstolfoAnimation.IN)
+                    .option(OpenAstolfoAnimation.OFF, "off")
+                    .option(OpenAstolfoAnimation.IN, "in")
+                    .option(OpenAstolfoAnimation.IN_VERTICAL, "in_vertical")
+                    .build();
+
+    static final IntSetting OPEN_ASTOLFO_SPACING =
+            new IntSetting.Builder()
+                    .name("featurehud.openAstolfo.spacing")
+                    .defaultValue(0)
+                    .range(0, 2)
+                    .build();
+
+    static final IntSetting OPEN_ASTOLFO_BACKGROUND =
+            new IntSetting.Builder()
+                    .name("featurehud.openAstolfo.background")
+                    .defaultValue(60)
+                    .range(0, 255)
+                    .build();
+
+    static final BooleanSetting OPEN_ASTOLFO_ARRAYLIST =
+            new BooleanSetting.Builder()
+                    .name("featurehud.openAstolfo.arraylist")
+                    .defaultValue(true)
+                    .build();
+
+    static final ModeSetting<OpenAstolfoSort> OPEN_ASTOLFO_SORT =
+            new ModeSetting.Builder<OpenAstolfoSort>()
+                    .name("featurehud.openAstolfo.sort")
+                    .defaultValue(OpenAstolfoSort.WIDTH)
+                    .option(OpenAstolfoSort.WIDTH, "width")
+                    .option(OpenAstolfoSort.ABC, "abc")
+                    .build();
+
+    static final StringSetting OPEN_ASTOLFO_COLOR =
+            new StringSetting.Builder()
+                    .name("featurehud.openAstolfo.color")
+                    .defaultValue("#a43691")
+                    .build();
+
+    static final ModeSetting<OpenAstolfoMode> OPEN_ASTOLFO_MODE =
+            new ModeSetting.Builder<OpenAstolfoMode>()
+                    .name("featurehud.openAstolfo.mode")
+                    .defaultValue(OpenAstolfoMode.WAVY)
+                    .option(OpenAstolfoMode.STATIC, "static")
+                    .option(OpenAstolfoMode.WAVY, "wavy")
+                    .option(OpenAstolfoMode.RAINBOW, "rainbow")
+                    .option(OpenAstolfoMode.RAINBOW_2, "rainbow_2")
+                    .option(OpenAstolfoMode.CATEGORY, "category")
+                    .option(OpenAstolfoMode.TRANS, "trans")
+                    .build();
+
+    static final ModeSetting<OpenAstolfoBar> OPEN_ASTOLFO_BAR =
+            new ModeSetting.Builder<OpenAstolfoBar>()
+                    .name("featurehud.openAstolfo.bar")
+                    .defaultValue(OpenAstolfoBar.NONE)
+                    .option(OpenAstolfoBar.NONE, "none")
+                    .option(OpenAstolfoBar.LEFT, "left")
+                    .option(OpenAstolfoBar.RIGHT, "right")
+                    .option(OpenAstolfoBar.FULL, "full")
+                    .build();
+
+    static final ModeSetting<OpenAstolfoPosition> OPEN_ASTOLFO_POSITION =
+            new ModeSetting.Builder<OpenAstolfoPosition>()
+                    .name("featurehud.openAstolfo.position")
+                    .defaultValue(OpenAstolfoPosition.UP)
+                    .option(OpenAstolfoPosition.UP, "up")
+                    .option(OpenAstolfoPosition.DOWN, "down")
+                    .build();
+
+    static final BooleanSetting JELLO_ARRAYLIST =
+            new BooleanSetting.Builder()
+                    .name("featurehud.jello.arraylist")
+                    .defaultValue(true)
+                    .build();
+
+    static final IntSetting JELLO_SHADOW_OPACITY =
+            new IntSetting.Builder()
+                    .name("featurehud.jello.shadowOpacity")
+                    .defaultValue(70)
+                    .range(0, 100)
+                    .build();
+
+    static final ModeSetting<Sigma411Mode> SIGMA_4_11_MODE =
+            new ModeSetting.Builder<Sigma411Mode>()
+                    .name("featurehud.sigma411.mode")
+                    .defaultValue(Sigma411Mode.SIGMA)
+                    .option(Sigma411Mode.SIGMA, "sigma")
+                    .option(Sigma411Mode.JIGSAW, "jigsaw")
+                    .build();
+
+    static final ModeSetting<Sigma411ColorMode> SIGMA_4_11_COLOR_MODE =
+            new ModeSetting.Builder<Sigma411ColorMode>()
+                    .name("featurehud.sigma411.colorMode")
+                    .defaultValue(Sigma411ColorMode.RAINBOW)
+                    .option(Sigma411ColorMode.RAINBOW, "rainbow")
+                    .option(Sigma411ColorMode.RANDOM, "random")
+                    .option(Sigma411ColorMode.DEFAULT, "default")
+                    .option(Sigma411ColorMode.CATEGORY, "category")
+                    .build();
+
+    static final ModeSetting<Sigma411Font> SIGMA_4_11_FONT =
+            new ModeSetting.Builder<Sigma411Font>()
+                    .name("featurehud.sigma411.font")
+                    .defaultValue(Sigma411Font.SIGMA)
+                    .option(Sigma411Font.SIGMA, "sigma")
+                    .option(Sigma411Font.VANILLA, "vanilla")
+                    .build();
+
+    static final ModeSetting<Sigma411Animation> SIGMA_4_11_ANIMATION =
+            new ModeSetting.Builder<Sigma411Animation>()
+                    .name("featurehud.sigma411.animation")
+                    .defaultValue(Sigma411Animation.SMOOTH)
+                    .option(Sigma411Animation.SLIDE, "slide")
+                    .option(Sigma411Animation.SMOOTH, "smooth")
+                    .build();
+
+    static final BooleanSetting SIGMA_4_11_SUFFIX =
+            new BooleanSetting.Builder()
+                    .name("featurehud.sigma411.suffix")
+                    .defaultValue(true)
+                    .build();
+
+    // The source calls this Brightness, but passes it as HSB saturation (value is fixed at 1).
+    static final DoubleSetting SIGMA_4_11_BRIGHTNESS =
+            new DoubleSetting.Builder()
+                    .name("featurehud.sigma411.brightness")
+                    .defaultValue(0.6D)
+                    .range(0.25D, 1.0D)
+                    .build();
+
+    static final DoubleSetting SIGMA_4_11_SPEED =
+            new DoubleSetting.Builder()
+                    .name("featurehud.sigma411.speed")
+                    .defaultValue(3.0D)
+                    .range(1.0D, 15.0D)
+                    .build();
+
+    static final DoubleSetting SIGMA_4_11_WIDTH =
+            new DoubleSetting.Builder()
+                    .name("featurehud.sigma411.width")
+                    .defaultValue(10.0D)
+                    .range(1.0D, 20.0D)
+                    .build();
+
+    static final StringSetting SIGMA_4_11_COLOR =
+            new StringSetting.Builder()
+                    .name("featurehud.sigma411.color")
+                    .defaultValue("#00c0ff")
+                    .build();
+
+    static final ModeSetting<FluxB14Theme> FLUX_B14_THEME =
+            new ModeSetting.Builder<FluxB14Theme>()
+                    .name("featurehud.fluxB14.theme")
+                    .defaultValue(FluxB14Theme.DEFAULT)
+                    .option(FluxB14Theme.DEFAULT, "default")
+                    .option(FluxB14Theme.COLOR, "color")
+                    .option(FluxB14Theme.MONKER, "monker")
+                    .build();
+
+    static final BooleanSetting FLUX_B14_ARRAYLIST =
+            new BooleanSetting.Builder()
+                    .name("featurehud.fluxB14.arraylist")
+                    .defaultValue(true)
+                    .build();
+
+    static final DoubleSetting FLUX_B14_HUE =
+            new DoubleSetting.Builder()
+                    .name("featurehud.fluxB14.hue")
+                    .defaultValue(0.2D)
+                    .range(0.0D, 1.0D)
+                    .build();
+
+    static final DoubleSetting FLUX_B14_SATURATION =
+            new DoubleSetting.Builder()
+                    .name("featurehud.fluxB14.saturation")
+                    .defaultValue(0.2D)
+                    .range(0.0D, 1.0D)
+                    .build();
+
+    static final DoubleSetting FLUX_B14_BRIGHTNESS =
+            new DoubleSetting.Builder()
+                    .name("featurehud.fluxB14.brightness")
+                    .defaultValue(0.2D)
+                    .range(0.0D, 1.0D)
+                    .build();
+
+    static final ModeSetting<NovolineBackground> NOVOLINE_BACKGROUND =
+            new ModeSetting.Builder<NovolineBackground>()
+                    .name("featurehud.novoline.background")
+                    .defaultValue(NovolineBackground.BAR)
+                    .option(NovolineBackground.BAR, "bar")
+                    .option(NovolineBackground.OUTLINE, "outline")
+                    .option(NovolineBackground.SIMPLE, "simple")
+                    .option(NovolineBackground.SPLIT, "split")
+                    .build();
+
+    static final ModeSetting<NovolineSuffix> NOVOLINE_SUFFIX =
+            new ModeSetting.Builder<NovolineSuffix>()
+                    .name("featurehud.novoline.suffix")
+                    .defaultValue(NovolineSuffix.SIMPLE)
+                    .option(NovolineSuffix.SIMPLE, "simple")
+                    .option(NovolineSuffix.DASH, "dash")
+                    .option(NovolineSuffix.BRACKET, "bracket")
+                    .option(NovolineSuffix.NONE, "none")
+                    .build();
+
+    static final ModeSetting<NovolineColorMode> NOVOLINE_COLOR_MODE =
+            new ModeSetting.Builder<NovolineColorMode>()
+                    .name("featurehud.novoline.colorMode")
+                    .defaultValue(NovolineColorMode.STATIC)
+                    .option(NovolineColorMode.STATIC, "static")
+                    .option(NovolineColorMode.RAINBOW, "rainbow")
+                    .option(NovolineColorMode.ASTOLFO, "astolfo")
+                    .option(NovolineColorMode.DYNAMIC, "dynamic")
+                    .option(NovolineColorMode.TYPE, "type")
+                    .build();
+
+    static final StringSetting NOVOLINE_COLOR =
+            new StringSetting.Builder()
+                    .name("featurehud.novoline.color")
+                    .defaultValue("#8a8aff")
+                    .build();
 
     static final BooleanSetting TEXT_SHADOW =
             new BooleanSetting.Builder().name("featurehud.textShadow").defaultValue(true).build();
@@ -175,6 +601,311 @@ final class HudConfig {
     static int setVisible(Minecraft client, boolean value) {
         VISIBLE.set(value);
         return showStatus(client);
+    }
+
+    static boolean isNovolineStyle() {
+        return STYLE.get() == TextGuiStyle.NOVOLINE;
+    }
+
+    static boolean isTemposStyle() {
+        return STYLE.get() == TextGuiStyle.TEMPOS;
+    }
+
+    static boolean isFluxB14Style() {
+        return STYLE.get() == TextGuiStyle.FLUX_B14;
+    }
+
+    static boolean isRemixStyle() {
+        return STYLE.get() == TextGuiStyle.REMIX;
+    }
+
+    static boolean isRemixClientColor() {
+        return isRemixStyle() && REMIX_COLOR_MODE.get() == RemixColorMode.CLIENT;
+    }
+
+    static boolean isRemixBorderTheme() {
+        return isRemixStyle() && REMIX_THEME.get() != RemixTheme.ROUNDED && REMIX_THEME.get() != RemixTheme.OLD;
+    }
+
+    static boolean isRemixOldTheme() {
+        return isRemixStyle() && REMIX_THEME.get() == RemixTheme.OLD;
+    }
+
+    static List<String> remixThemeOptions() {
+        return REMIX_THEME.optionIds();
+    }
+
+    static int setRemixTheme(String value) {
+        return REMIX_THEME.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> remixColorModeOptions() {
+        return REMIX_COLOR_MODE.optionIds();
+    }
+
+    static int setRemixColorMode(String value) {
+        return REMIX_COLOR_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> remixSortingOptions() {
+        return REMIX_SORTING.optionIds();
+    }
+
+    static int setRemixSorting(String value) {
+        return REMIX_SORTING.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setRemixBorderSize(double value) {
+        REMIX_BORDER_SIZE.set(value);
+        return 1;
+    }
+
+    static int setRemixBreathing(boolean value) {
+        REMIX_BREATHING.set(value);
+        return 1;
+    }
+
+    static int setRemixModlist(boolean value) {
+        REMIX_MODLIST.set(value);
+        return 1;
+    }
+
+    static int setRemixClientColor(String value) {
+        if (parseColor(value) == null) return 0;
+        REMIX_CLIENT_COLOR.set(normalizeColor(value));
+        return 1;
+    }
+
+    static boolean isOpenAstolfoStyle() {
+        return STYLE.get() == TextGuiStyle.OPEN_ASTOLFO;
+    }
+
+    static boolean isOpenAstolfoDown() {
+        return isOpenAstolfoStyle() && OPEN_ASTOLFO_POSITION.get() == OpenAstolfoPosition.DOWN;
+    }
+
+    static boolean isOpenAstolfoCustomColor() {
+        return isOpenAstolfoStyle() &&
+                (OPEN_ASTOLFO_MODE.get() == OpenAstolfoMode.STATIC || OPEN_ASTOLFO_MODE.get() == OpenAstolfoMode.WAVY);
+    }
+
+    static List<String> openAstolfoAnimationOptions() {
+        return OPEN_ASTOLFO_ANIMATION.optionIds();
+    }
+
+    static int setOpenAstolfoAnimation(String value) {
+        return OPEN_ASTOLFO_ANIMATION.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setOpenAstolfoSpacing(int value) {
+        OPEN_ASTOLFO_SPACING.set(value);
+        return 1;
+    }
+
+    static int setOpenAstolfoBackground(int value) {
+        OPEN_ASTOLFO_BACKGROUND.set(value);
+        return 1;
+    }
+
+    static int setOpenAstolfoArraylist(boolean value) {
+        OPEN_ASTOLFO_ARRAYLIST.set(value);
+        return 1;
+    }
+
+    static List<String> openAstolfoSortOptions() {
+        return OPEN_ASTOLFO_SORT.optionIds();
+    }
+
+    static int setOpenAstolfoSort(String value) {
+        return OPEN_ASTOLFO_SORT.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setOpenAstolfoColor(String value) {
+        if (parseColor(value) == null) return 0;
+        OPEN_ASTOLFO_COLOR.set(normalizeColor(value));
+        return 1;
+    }
+
+    static List<String> openAstolfoModeOptions() {
+        return OPEN_ASTOLFO_MODE.optionIds();
+    }
+
+    static int setOpenAstolfoMode(String value) {
+        return OPEN_ASTOLFO_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> openAstolfoBarOptions() {
+        return OPEN_ASTOLFO_BAR.optionIds();
+    }
+
+    static int setOpenAstolfoBar(String value) {
+        return OPEN_ASTOLFO_BAR.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> openAstolfoPositionOptions() {
+        return OPEN_ASTOLFO_POSITION.optionIds();
+    }
+
+    static int setOpenAstolfoPosition(String value) {
+        return OPEN_ASTOLFO_POSITION.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static boolean isJelloStyle() {
+        return STYLE.get() == TextGuiStyle.JELLO;
+    }
+
+    static boolean isSigma411Style() {
+        return STYLE.get() == TextGuiStyle.SIGMA_4_11;
+    }
+
+    static boolean isSigma411Rainbow() {
+        return isSigma411Style() && SIGMA_4_11_COLOR_MODE.get() == Sigma411ColorMode.RAINBOW;
+    }
+
+    static boolean isSigma411DefaultColor() {
+        return isSigma411Style() && SIGMA_4_11_COLOR_MODE.get() == Sigma411ColorMode.DEFAULT;
+    }
+
+    static boolean isSigma411SigmaMode() {
+        return isSigma411Style() && SIGMA_4_11_MODE.get() == Sigma411Mode.SIGMA;
+    }
+
+    static int setJelloArraylist(boolean value) {
+        JELLO_ARRAYLIST.set(value);
+        return 1;
+    }
+
+    static int setJelloShadowOpacity(int value) {
+        JELLO_SHADOW_OPACITY.set(value);
+        return 1;
+    }
+
+    static List<String> sigma411ModeOptions() {
+        return SIGMA_4_11_MODE.optionIds();
+    }
+
+    static int setSigma411Mode(String value) {
+        return SIGMA_4_11_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> sigma411ColorModeOptions() {
+        return SIGMA_4_11_COLOR_MODE.optionIds();
+    }
+
+    static int setSigma411ColorMode(String value) {
+        return SIGMA_4_11_COLOR_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> sigma411FontOptions() {
+        return SIGMA_4_11_FONT.optionIds();
+    }
+
+    static int setSigma411Font(String value) {
+        return SIGMA_4_11_FONT.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> sigma411AnimationOptions() {
+        return SIGMA_4_11_ANIMATION.optionIds();
+    }
+
+    static int setSigma411Animation(String value) {
+        return SIGMA_4_11_ANIMATION.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setSigma411Suffix(boolean value) {
+        SIGMA_4_11_SUFFIX.set(value);
+        return 1;
+    }
+
+    static int setSigma411Brightness(double value) {
+        SIGMA_4_11_BRIGHTNESS.set(value);
+        return 1;
+    }
+
+    static int setSigma411Speed(double value) {
+        SIGMA_4_11_SPEED.set(value);
+        return 1;
+    }
+
+    static int setSigma411Width(double value) {
+        SIGMA_4_11_WIDTH.set(value);
+        return 1;
+    }
+
+    static int setSigma411Color(String value) {
+        if (parseColor(value) == null) return 0;
+        SIGMA_4_11_COLOR.set(normalizeColor(value));
+        return 1;
+    }
+
+    static boolean isFluxB14ColorTheme() {
+        return isFluxB14Style() && FLUX_B14_THEME.get() == FluxB14Theme.COLOR;
+    }
+
+    static List<String> fluxB14ThemeOptions() {
+        return FLUX_B14_THEME.optionIds();
+    }
+
+    static int setFluxB14Theme(String value) {
+        return FLUX_B14_THEME.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setFluxB14Arraylist(boolean value) {
+        FLUX_B14_ARRAYLIST.set(value);
+        return 1;
+    }
+
+    static int setFluxB14Hue(double value) {
+        FLUX_B14_HUE.set(value);
+        return 1;
+    }
+
+    static int setFluxB14Saturation(double value) {
+        FLUX_B14_SATURATION.set(value);
+        return 1;
+    }
+
+    static int setFluxB14Brightness(double value) {
+        FLUX_B14_BRIGHTNESS.set(value);
+        return 1;
+    }
+
+    static List<String> styleOptions() {
+        return STYLE.optionIds();
+    }
+
+    static int setStyle(String value) {
+        return STYLE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> novolineBackgroundOptions() {
+        return NOVOLINE_BACKGROUND.optionIds();
+    }
+
+    static int setNovolineBackground(String value) {
+        return NOVOLINE_BACKGROUND.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> novolineSuffixOptions() {
+        return NOVOLINE_SUFFIX.optionIds();
+    }
+
+    static int setNovolineSuffix(String value) {
+        return NOVOLINE_SUFFIX.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static List<String> novolineColorModeOptions() {
+        return NOVOLINE_COLOR_MODE.optionIds();
+    }
+
+    static int setNovolineColorMode(String value) {
+        return NOVOLINE_COLOR_MODE.tryDeserialize(value) ? 1 : 0;
+    }
+
+    static int setNovolineColor(String value) {
+        if (parseColor(value) == null) return 0;
+        NOVOLINE_COLOR.set(normalizeColor(value));
+        return 1;
     }
 
     static boolean isTextShadowEnabled() {

@@ -11,6 +11,7 @@ import com.blanoir.tempos.client.module.framework.ClientFeature;
 import com.blanoir.tempos.client.module.framework.ModuleCategory;
 import com.blanoir.tempos.client.module.framework.ModuleInfo;
 import com.blanoir.tempos.client.module.framework.ModuleModel.Setting;
+import com.blanoir.tempos.client.module.impl.combat.Velocity;
 import com.blanoir.tempos.client.utils.math.RandomChance;
 import com.blanoir.tempos.client.utils.math.RandomRange;
 
@@ -115,6 +116,7 @@ public final class KeepSprint extends ClientFeature {
 
     /** Called immediately around vanilla Player.causeExtraKnockback. */
     public void beginAttackSlowdown(Object owner) {
+        Velocity.INSTANCE.beginAttackReduce(owner);
         Minecraft client = Minecraft.getInstance();
         if (this.enabled.get() && owner instanceof Player player && client.player == player) {
             AttackSlowdownTracker.capture(player);
@@ -124,6 +126,10 @@ public final class KeepSprint extends ClientFeature {
     /** Replaces vanilla's 0.6 horizontal multiplier and sprint reset. */
     public void finishAttackSlowdown(Object owner) {
         if (!(owner instanceof Player player)) return;
+        if (Velocity.INSTANCE.finishAttackReduce(owner)) {
+            AttackSlowdownTracker.discard(player);
+            return;
+        }
         if (!this.enabled.get()) {
             AttackSlowdownTracker.discard(player);
             return;

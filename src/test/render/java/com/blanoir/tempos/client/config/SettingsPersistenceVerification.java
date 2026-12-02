@@ -302,6 +302,10 @@ public final class SettingsPersistenceVerification {
             try (var output = Files.newOutputStream(legacy)) {
                 values.store(output, "fixture");
             }
+            Files.writeString(
+                    legacy,
+                    "\nnofall.enabled=true\nnofall.threshold=6.5\nkeybind.nofall=key.keyboard.r\n",
+                    java.nio.file.StandardOpenOption.APPEND);
             byte[] legacyBytes = Files.readAllBytes(legacy);
             String previousDefault = "{\"format\":1,\"modules\":{},\"bindings\":{}}";
             Files.writeString(target, previousDefault);
@@ -311,6 +315,14 @@ public final class SettingsPersistenceVerification {
                 require(
                         json.get(key).getAsString().equals(values.getProperty(key)),
                         "Migration lost " + key);
+            require(
+                    Settings.getBoolean("automlg.enabled", false)
+                            && Settings.getDouble("automlg.threshold", 0) == 6.5
+                            && Settings.getString("keybind.automlg", "").equals("key.keyboard.r")
+                            && !Settings.getBoolean("nofall.enabled", false)
+                            && !json.has("nofall.enabled")
+                            && !json.has("keybind.nofall"),
+                    "Legacy AutoMLG properties activated NoFall or lost their settings/binding");
             require(
                     ConfigProfiles.selected().equals("default")
                             && java.util.Arrays.equals(legacyBytes, Files.readAllBytes(legacy))
@@ -325,7 +337,10 @@ public final class SettingsPersistenceVerification {
             Settings.load();
             require(
                     Settings.getInt("fixture.int", 0) == 43
-                            && Settings.getString("client.name", "").equals("测试 月"),
+                            && Settings.getString("client.name", "").equals("测试 月")
+                            && Settings.getBoolean("automlg.enabled", false)
+                            && Settings.getDouble("automlg.threshold", 0) == 6.5
+                            && !Settings.getBoolean("nofall.enabled", false),
                     "Restart used the retired properties instead of ordinary default.json");
         } else if (mode.equals("restart-selected")) {
             Settings.load();

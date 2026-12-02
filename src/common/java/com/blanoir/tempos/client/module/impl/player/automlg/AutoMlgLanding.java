@@ -17,7 +17,7 @@ import java.util.List;
 
 /** Finds the first collision of the whole player, including a sliver over a neighbouring ledge. */
 public final class AutoMlgLanding {
-    private static final PlacementRayPolicy RAYS = new PlacementRayPolicy("nofall");
+    private static final PlacementRayPolicy RAYS = new PlacementRayPolicy("automlg");
     private static final double EPSILON = 1.0E-5;
 
     private AutoMlgLanding() {}

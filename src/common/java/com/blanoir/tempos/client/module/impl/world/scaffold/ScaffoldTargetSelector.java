@@ -76,6 +76,19 @@ public final class ScaffoldTargetSelector {
             int maxCandidates,
             BlockPos previousPlaced,
             Function<BlockTarget, BlockAim> aimAt) {
+        return select(desired, base, targets, maxCandidates, previousPlaced,
+                2, ScaffoldFacePoints.Preference.DEFAULT, aimAt);
+    }
+
+    public static BlockAim select(
+            BlockPos desired,
+            Rotation base,
+            List<BlockTarget> targets,
+            int maxCandidates,
+            BlockPos previousPlaced,
+            double continuityWeight,
+            ScaffoldFacePoints.Preference preference,
+            Function<BlockTarget, BlockAim> aimAt) {
         Vec3 desiredCenter = Vec3.atCenterOf(desired);
         float baseYaw = base.yaw();
         float basePitch = base.pitch();
@@ -91,11 +104,11 @@ public final class ScaffoldTargetSelector {
             if (candidate == null) continue;
             double continuity =
                     previousPlaced != null && target.support().equals(previousPlaced)
-                            ? -2.0D
+                            ? -continuityWeight
                             : 0.0D;
             double rotationDistance =
                     PlacementAngleSolver.distance(candidate.rotation(), baseYaw, basePitch);
-            double score = rotationDistance + continuity;
+            double score = preference.angleScore(candidate.rotation(), base) + continuity;
             if (score < bestScore) {
                 best = candidate;
                 bestScore = score;

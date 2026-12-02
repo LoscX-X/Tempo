@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** AutoMLG timing, placement and recovery state machine. */
 public final class AutoMlgRuntime {
-    private static final PlacementRayPolicy RAYS = new PlacementRayPolicy("nofall");
+    private static final PlacementRayPolicy RAYS = new PlacementRayPolicy("automlg");
     private float accumulatedFall;
     private double lastY;
     private Integer slotToRestore;

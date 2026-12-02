@@ -1,0 +1,27 @@
+Jello TextGUI source and asset provenance
+
+Adapted only from:
+https://github.com/chocopie69/Minecraft-Modifications-Sources/tree/main/Jello
+com/mentalfrostbyte/jello/hud/JelloHud.java (renderArraylist and ModuleComparator)
+Reported Git blob: 3c45eed3dd3690216cc0c214b070a77c8c94fa2c
+com/mentalfrostbyte/jello/modules/ActiveMods.java (list visibility)
+com/mentalfrostbyte/jello/util/FontUtil.java (font-role reference)
+
+Bundled image, unchanged:
+assets/minecraft/Jello/arraylistshadow.png
+Git blob: aca75ad205c0ae7d7cb2ccb963a07c6cab652443
+SHA-256: 7d2bce57388b234d7858ba9847ed99ad0608c1cb0a9696acefbd3b9ff359d405
+Tempos resource: assets/tempos/hud/jello-arraylist-shadow.png
+
+The active source list uses white text, width sorting, a 12.75-unit row advance,
+and a separate first pass for its 70%-opacity shadow image. Unused declared
+preferences and commented-out animation/background calls are not enabled.
+The mirror's JelloFontRenderer is a stub. Tempos supplies its existing licensed
+Inter Light / Minecraft face, measured text and editor geometry instead.
+This is a source adaptation, not pixel-identical original-client verification.
+
+Only TextGUI geometry, the list gate and this PNG were integrated. No original
+entry points, initialization, account handling, networking or binaries are loaded.
+No LICENSE was found at the reviewed mirror root. This provenance record does
+not assert or grant an upstream license. Original authorship is not independently
+verified. Retrieved for static inspection on 2026-12-02 (Asia/Shanghai).

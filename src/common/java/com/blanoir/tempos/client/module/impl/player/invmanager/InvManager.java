@@ -31,7 +31,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** First-stage manager: player-inventory sorting/refill with manual input taking precedence. */
+/** Player-inventory sorting/refill and optional full merges, with manual input taking precedence. */
 @ModuleInfo(
         category = ModuleCategory.PLAYER,
         description = "Sorts inventory items and refills hotbar slots.")
@@ -39,6 +39,7 @@ public final class InvManager extends ClientFeature {
     public static final InvManager INSTANCE = new InvManager();
 
     private final InventoryClickFailure failure = new InventoryClickFailure("invmanager");
+    private final Object mergeOwner = new Object();
 
     public com.blanoir.tempos.client.module.framework.ModuleModel.Setting failureSetting() {
         return this.failure.setting();
@@ -53,6 +54,11 @@ public final class InvManager extends ClientFeature {
     private final Set<Integer> mouseHeld = new HashSet<>();
     private boolean once;
     private long nextActionAt;
+    private long openedAt;
+    private long closeAt;
+    private boolean operated;
+    private long settingsRevision = Long.MIN_VALUE;
+    private List<Object> behavior = List.of();
     private long combatUntil;
     private String status = "Open inventory to organize";
     private String lastStatus = "";
@@ -151,6 +157,7 @@ public final class InvManager extends ClientFeature {
         if (!(current instanceof InventoryScreen))
             MinecraftClientAccess.setScreen(client, new InventoryScreen(client.player));
         this.once = true;
+        this.closeAt = 0;
         this.session.retry();
         this.status = "Organize once queued";
     }
@@ -182,6 +189,11 @@ public final class InvManager extends ClientFeature {
         this.once = false;
         this.bindingScreen = null;
         this.nextActionAt = 0;
+        this.openedAt = 0;
+        this.closeAt = 0;
+        this.operated = false;
+        this.settingsRevision = Long.MIN_VALUE;
+        this.behavior = List.of();
         this.combatUntil = 0;
         this.status = "Open inventory to organize";
         this.lastStatus = "";
@@ -189,11 +201,16 @@ public final class InvManager extends ClientFeature {
 
     private void enter(InventoryScreen current, long now) {
         if (this.screen == current) return;
+        cancelCompletion(true);
         this.failure.reset();
         this.screen = current;
         this.session = new InventorySession();
         this.mouseHeld.clear();
-        this.nextActionAt = now + InvManagerConfig.openDelay() * 1_000_000L;
+        this.openedAt = now;
+        this.operated = false;
+        this.nextActionAt = now + InvManagerConfig.nextOpenDelay() * 1_000_000L;
+        this.settingsRevision = Settings.revision();
+        this.behavior = InvManagerConfig.behavior();
     }
 
     private void manualInput(Minecraft client) {
@@ -203,6 +220,7 @@ public final class InvManager extends ClientFeature {
                 || client.player.containerMenu != client.player.inventoryMenu) return;
         long now = System.nanoTime();
         enter(current, now);
+        cancelCompletion(true);
         this.session.manualInput(snapshot(client), now, InvManagerConfig.manualDelay());
     }
 
@@ -220,12 +238,16 @@ public final class InvManager extends ClientFeature {
             }
             this.mouseHeld.clear();
             this.once = false;
+            this.closeAt = 0;
+            this.operated = false;
             this.status = "Open inventory to organize";
             return;
         }
         long now = System.nanoTime();
         enter(current, now);
+        refreshConfiguration();
         if (!InvManagerConfig.enabled() && !this.once) {
+            this.closeAt = 0;
             this.status = "Automatic off · once key available";
             return;
         }
@@ -233,6 +255,7 @@ public final class InvManager extends ClientFeature {
         this.session.observe(snapshot, now);
         String wait = waitReason(client, now);
         if (!wait.isEmpty()) {
+            cancelCompletion(true);
             this.status = wait;
             return;
         }
@@ -240,17 +263,25 @@ public final class InvManager extends ClientFeature {
         List<InventoryAction> plan = plan(client, snapshot);
         if (plan.isEmpty()) {
             if (InvManagerConfig.protectSpecial() && !plan(client, snapshot, false).isEmpty()) {
+                cancelCompletion(true);
                 this.status = "Paused · Protect special items blocks sorting";
                 return;
             }
-            this.status =
-                    (this.once ? "Organized" : "Ready")
-                            + (this.session.protectedSlots().isEmpty()
-                                    ? ""
-                                    : " · manual slots protected");
-            this.once = false;
+            var merge = InvManagerConfig.mergeStacks() ? mergePlan(client, snapshot, true) : null;
+            if (merge != null) {
+                cancelCompletion(false);
+                merge(client, snapshot, merge, now);
+                return;
+            }
+            if (InvManagerConfig.autoClose() && unfinishedWork(client, snapshot)) {
+                cancelCompletion(true);
+                this.status = "Paused · protected or unavailable slots block completion";
+                return;
+            }
+            complete(client, current, now);
             return;
         }
+        cancelCompletion(false);
         InventoryAction action = plan.getFirst();
         this.status = action.reason();
         if (this.failure.beforeClick(
@@ -272,7 +303,69 @@ public final class InvManager extends ClientFeature {
             this.status = "Inventory changed · waiting to retry";
             return;
         }
+        this.operated = true;
         this.nextActionAt = System.nanoTime() + InvManagerConfig.nextDelay() * 1_000_000L;
+    }
+
+    private void refreshConfiguration() {
+        long revision = Settings.revision();
+        if (revision == this.settingsRevision) return;
+        this.settingsRevision = revision;
+        var current = InvManagerConfig.behavior();
+        if (!current.equals(this.behavior)) {
+            this.behavior = current;
+            // Replan from the next snapshot without erasing the user's manual slot protection.
+            cancelCompletion(false);
+        }
+    }
+
+    private void cancelCompletion(boolean cancelOnce) {
+        if (this.closeAt != 0 && cancelOnce && !InvManagerConfig.enabled()) this.once = false;
+        this.closeAt = 0;
+    }
+
+    private void merge(
+            Minecraft client, InventorySnapshot snapshot, InventoryMergePlan.Merge merge, long now) {
+        this.status = merge.reason();
+        if (this.failure.beforeClick(
+                client, client.player.inventoryMenu, snapshot.menuSlot(merge.source()), null)) {
+            this.status = "Misclick · retrying";
+            this.nextActionAt = now + Math.max(50, InvManagerConfig.nextDelay()) * 1_000_000L;
+            return;
+        }
+        if (!this.session.reserve(merge.reservation())
+                || !InventoryClicks.mergeFullStack(
+                        client, client.player.inventoryMenu, this.mergeOwner,
+                        snapshot.menuSlot(merge.source()), snapshot.menuSlot(merge.target()),
+                        merge.beforeSource(), merge.beforeTarget())) {
+            this.nextActionAt = now + 1_000_000_000L;
+            this.status = "Inventory changed · waiting to retry";
+            return;
+        }
+        this.operated = true;
+        this.nextActionAt = System.nanoTime() + InvManagerConfig.nextDelay() * 1_000_000L;
+    }
+
+    private void complete(Minecraft client, InventoryScreen current, long now) {
+        this.status = (this.once ? "Organized" : "Ready")
+                + (this.session.protectedSlots().isEmpty() ? "" : " · manual slots protected");
+        if (!InvManagerConfig.autoClose() || !this.operated) {
+            this.closeAt = 0;
+            this.once = false;
+            return;
+        }
+        if (this.closeAt == 0) this.closeAt = now + InvManagerConfig.nextCloseDelay() * 1_000_000L;
+        if (now < this.closeAt || now - this.openedAt < InvManagerConfig.minimumOpen() * 1_000_000L)
+            return;
+        if (this.screen != current || MinecraftClientAccess.screen(client) != current
+                || client.player.containerMenu != client.player.inventoryMenu
+                || !waitReason(client, now).isEmpty()) {
+            cancelCompletion(true);
+            return;
+        }
+        client.player.closeContainer();
+        this.once = false;
+        this.closeAt = 0;
     }
 
     private String waitReason(Minecraft client, long now) {
@@ -346,6 +439,38 @@ public final class InvManager extends ClientFeature {
                 .toList();
     }
 
+    private InventoryMergePlan.Merge mergePlan(
+            Minecraft client, InventorySnapshot snapshot, boolean guarded) {
+        var blocked = guarded ? protectedSlots() : new BitSet(41);
+        int[] capacities = new int[36];
+        for (int index = 0; index < 36; index++) {
+            int menuSlot = snapshot.menuSlot(index);
+            if (menuSlot < 0) {
+                blocked.set(index);
+                continue;
+            }
+            var slot = client.player.inventoryMenu.getSlot(menuSlot);
+            var item = snapshot.item(index);
+            capacities[index] = Math.min(item.getMaxStackSize(), slot.getMaxStackSize(item));
+            if (slot.container != client.player.getInventory() || slot.getContainerSlot() != index
+                    || guarded && (!slot.isActive() || !slot.mayPickup(client.player)
+                            || !slot.mayPlace(item))) blocked.set(index);
+        }
+        var roles = InvManagerConfig.roles();
+        var rules = new ArrayList<InventoryRules.Rule>();
+        for (int index = 0; index < 9; index++)
+            rules.add(InventoryRules.resolve(index, roles.get(index)));
+        return InventoryMergePlan.build(snapshot, roles, rules, blocked, capacities,
+                guarded && InvManagerConfig.protectSpecial(), InvManagerConfig.mergeDestination());
+    }
+
+    /** A desired action hidden by manual/special/slot permissions is not completed work. */
+    private boolean unfinishedWork(Minecraft client, InventorySnapshot snapshot) {
+        if (!InventoryPlan.build(snapshot, InvManagerConfig.roles(), new BitSet(41),
+                InvManagerConfig.sort(), InvManagerConfig.refill(), false).isEmpty()) return true;
+        return InvManagerConfig.mergeStacks() && mergePlan(client, snapshot, false) != null;
+    }
+
     /** Immutable preview read by the editor; it never performs inventory operations. */
     public View preview(Minecraft client) {
         var roles = InvManagerConfig.roles();
@@ -365,10 +490,16 @@ public final class InvManager extends ClientFeature {
             views.add(new SlotView(i, roles.get(i), item.copy(), protection));
         }
         var actions = snapshot == null ? List.<InventoryAction>of() : plan(client, snapshot);
+        var reasons = new ArrayList<>(actions.stream().map(InventoryAction::reason).toList());
+        if (snapshot != null && actions.isEmpty() && InvManagerConfig.mergeStacks()
+                && (!InvManagerConfig.protectSpecial() || plan(client, snapshot, false).isEmpty())) {
+            var merge = mergePlan(client, snapshot, true);
+            if (merge != null) reasons.add(merge.reason());
+        }
         return new View(
                 statusText(),
                 List.copyOf(views),
-                actions.stream().map(InventoryAction::reason).toList());
+                List.copyOf(reasons));
     }
 
     @Override

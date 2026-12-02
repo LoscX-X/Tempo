@@ -9,6 +9,7 @@ import com.blanoir.tempos.client.utils.rotation.aim.BlockTarget;
 import com.blanoir.tempos.client.utils.rotation.aim.PlacementAngleSolver;
 import com.blanoir.tempos.client.utils.rotation.quantize.MouseAngleQuantizer;
 import com.blanoir.tempos.client.utils.rotation.quantize.PacketStepQuantizer;
+import com.blanoir.tempos.client.utils.rotation.smooth.CubicRotationPath;
 import com.blanoir.tempos.client.utils.rotation.smooth.PacketRotationStep;
 
 import net.minecraft.client.Minecraft;
@@ -31,6 +32,8 @@ final class ScaffoldAimMotion {
         static final PointProfile DEFAULT = new PointProfile(.38, .85);
     }
 
+    record CurveProfile(int durationTicks, double bend, double braking, double rebuildAngle) {}
+
     private final DoubleBinaryOperator random;
     private MotionProfile motionProfile = MotionProfile.DEFAULT;
     private PointProfile pointProfile = PointProfile.DEFAULT;
@@ -49,6 +52,22 @@ final class ScaffoldAimMotion {
     private int noiseStartTick = Integer.MIN_VALUE;
     private BlockTarget pointTarget;
     private Vec3 pointAnchor;
+    private BlockTarget curveTarget;
+    private Rotation curveStart;
+    private Rotation curveEnd;
+    private int curveStartTick;
+    private int curveEndTick;
+    private int curveLastTick = Integer.MIN_VALUE;
+    private int curveSampleTick = Integer.MIN_VALUE;
+    private Rotation curveSample;
+    private double curveYawTangent;
+    private double curvePitchTangent;
+    private int curveSendTick = Integer.MIN_VALUE;
+    private int curvePreviousSendTick = Integer.MIN_VALUE;
+    private Rotation curveSendRotation;
+    private Rotation curvePreviousSendRotation;
+    private double curveYawVelocity;
+    private double curvePitchVelocity;
 
     ScaffoldAimMotion() {
         this(RandomRange::between);
@@ -59,24 +78,115 @@ final class ScaffoldAimMotion {
     }
 
     synchronized void configure(MotionProfile motionProfile, PointProfile pointProfile) {
+        if (this.motionProfile.equals(motionProfile) && this.pointProfile.equals(pointProfile)) return;
         this.motionProfile = motionProfile;
         this.pointProfile = pointProfile;
-        // Keep real sent velocity and this tick's frozen candidate when settings change.
+        invalidateCandidates();
     }
 
     synchronized void rebase(Rotation start) {
         sent = start;
         previousYaw = previousPitch = 0;
+        invalidateCandidates();
+        seed = RandomRange.nextLong();
+    }
+
+    /** Configuration changes discard proposals, never manufacture a movement-send acknowledgement. */
+    synchronized void invalidateCandidates() {
         motion = null;
         sampledTick = noiseStartTick = Integer.MIN_VALUE;
         sampled = sampledBase = null;
         pointTarget = null;
         pointAnchor = null;
-        seed = RandomRange.nextLong();
+        clearCurve();
+        clearCurveSendHistory();
+    }
+
+    synchronized void clearCurve() {
+        curveTarget = null;
+        curveStart = curveEnd = curveSample = null;
+        curveLastTick = curveSampleTick = Integer.MIN_VALUE;
+    }
+
+    private void clearCurveSendHistory() {
+        curveSendTick = curvePreviousSendTick = Integer.MIN_VALUE;
+        curveSendRotation = curvePreviousSendRotation = null;
+        curveYawVelocity = curvePitchVelocity = 0;
+    }
+
+    /**
+     * Ordinary pre-turn only. The curve consumes the existing air-wait window and
+     * returns a desired angle; sample() still owns the final packet motion budget.
+     */
+    synchronized Rotation curve(
+            int tick, BlockTarget target, Rotation desired, int remainingAirDelay, CurveProfile profile) {
+        if (remainingAirDelay <= 0) {
+            clearCurve();
+            return desired;
+        }
+        if (curveSampleTick == tick) return curveSample;
+        int duration = Math.min(profile.durationTicks(), remainingAirDelay + 1);
+        boolean gap = curveLastTick != Integer.MIN_VALUE
+                && (tick < curveLastTick || tick > curveLastTick + 1);
+        boolean rebuild = curveTarget == null || !curveTarget.equals(target) || gap
+                || tick + remainingAirDelay < curveEndTick
+                || PlacementAngleSolver.distance(desired, curveEnd.yaw(), curveEnd.pitch())
+                        >= profile.rebuildAngle();
+        if (rebuild) {
+            curveTarget = target;
+            curveStart = sent;
+            curveEnd = new Rotation(sent.yaw() + Mth.wrapDegrees(desired.yaw() - sent.yaw()),
+                    desired.pitch());
+            // The first read is the first of duration logical-tick steps.
+            curveStartTick = tick - 1;
+            curveEndTick = tick + duration - 1;
+            curveYawTangent = curveYawVelocity * duration;
+            curvePitchTangent = curvePitchVelocity * duration;
+        }
+        // A shortened wait rebuilds from the real angle and rescales its time derivative.
+        curveEndTick = Math.min(curveEndTick, tick + remainingAirDelay);
+        curveLastTick = curveSampleTick = tick;
+        double progress = (double) (tick - curveStartTick) / (curveEndTick - curveStartTick);
+        curveSample = progress >= 1
+                ? desired
+                : CubicRotationPath.sample(curveStart, curveEnd, curveYawTangent, curvePitchTangent,
+                        progress, profile.bend(), profile.braking());
+        return curveSample;
     }
 
     /** Candidate reads never advance velocity; only real movement sends do. */
     synchronized void confirm(Rotation actual) {
+        confirmPacket(actual);
+        // The legacy entry has no logical timestamp, so it cannot establish a curve velocity.
+        clearCurve();
+        clearCurveSendHistory();
+    }
+
+    synchronized void confirm(Rotation actual, int tick) {
+        confirmPacket(actual);
+        if (curveSendTick == Integer.MIN_VALUE || tick < curveSendTick) {
+            clearCurveSendHistory();
+            curveSendTick = tick;
+            curveSendRotation = actual;
+            return;
+        }
+        if (tick != curveSendTick) {
+            curvePreviousSendTick = curveSendTick;
+            curvePreviousSendRotation = curveSendRotation;
+            curveSendTick = tick;
+        }
+        // A second movement packet in one tick replaces that tick's last actual angle;
+        // it does not replace the previous logical tick with a zero-duration sample.
+        curveSendRotation = actual;
+        if (curvePreviousSendRotation == null) return;
+        double elapsedTicks = (double) curveSendTick - curvePreviousSendTick;
+        curveYawVelocity =
+                Mth.wrapDegrees(actual.yaw() - curvePreviousSendRotation.yaw()) / elapsedTicks;
+        curvePitchVelocity =
+                (actual.pitch() - curvePreviousSendRotation.pitch()) / elapsedTicks;
+    }
+
+    private void confirmPacket(Rotation actual) {
         previousYaw = Mth.wrapDegrees(actual.yaw() - sent.yaw());
         previousPitch = actual.pitch() - sent.pitch();
         sent = actual;

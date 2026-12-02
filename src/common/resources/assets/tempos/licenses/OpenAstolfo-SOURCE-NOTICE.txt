@@ -1,0 +1,30 @@
+OpenAstolfo TextGUI source provenance
+
+User-selected source:
+https://github.com/Dotoryy/OpenAstolfo
+src/main/java/astolfo/module/visuals/HUD.java
+Reported Git blob: fe410b41635ea0eeb0cb8eb28074133326d9c1f0
+Selected parts: Array settings, renderArrayList, getArrayColor,
+pulsingColor, rainbow; HUDArray* enums; HUDFlagColor; Category; BaseColor.
+Animation reference: Module's 250ms TimedAnimation and Animation.ease.
+The published ease() discards Easing.apply's result, so the adapted visible
+animation is linear. No replacement easing was enabled.
+
+The repository README credits "Client Made by : zarzel" and
+"deobfuscated by 1iro/Dotoryy". No LICENSE was found at the reviewed repository
+root and GitHub reports no detected license. This record does not grant or
+assume upstream licensing.
+
+Tempos retains the Array group's nine options: animation, spacing, background,
+enabled, sorting, color, mode, bar and position. All six color modes and all
+four bar modes are exposed. CFont and HUD scale map to Tempos's common font
+and scale controls. Module Hide policy remains Tempos's existing policy.
+Fonts, module names/tags, numeric alignment and GUI editor coordinates use
+Tempos APIs. The common title keeps the first-letter accent convention; the
+original watermark's account/server templates and logo modes are not imported.
+Chat, graphs, packets, other HUD elements, authentication, account/network code,
+initializers, original font files and binaries are excluded.
+
+This is a static source adaptation, not game or pixel-identical verification.
+No original client or its build scripts were run.
+Retrieved 2026-12-02 (Asia/Shanghai).

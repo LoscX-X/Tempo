@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.QuadInstance;
 
+import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -33,6 +34,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -70,6 +72,28 @@ public final class GameAccess {
         }
 
         private static void resolve() {}
+    }
+
+    /** Optional camera access resolves independently from input and network capabilities. */
+    private static final class CameraMembers {
+        private static final MethodHandle SET_POSITION;
+        private static final MethodHandle SET_ROTATION;
+
+        static {
+            MethodHandle position = null;
+            MethodHandle rotation = null;
+            try {
+                MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(Camera.class, MethodHandles.lookup());
+                position = lookup.findVirtual(Camera.class, "setPosition",
+                        java.lang.invoke.MethodType.methodType(void.class, Vec3.class));
+                rotation = lookup.findVirtual(Camera.class, "setRotation",
+                        java.lang.invoke.MethodType.methodType(void.class, float.class, float.class));
+            } catch (ReflectiveOperationException failure) {
+                position = rotation = null;
+            }
+            SET_POSITION = position;
+            SET_ROTATION = rotation;
+        }
     }
 
     private static final class InteractionMembers {
@@ -447,6 +471,25 @@ public final class GameAccess {
     /** Version bridge for the vanilla Player.attack weapon damage source. */
     public static DamageSource weaponDamageSource(ItemStack weapon, Player attacker) {
         return weapon.getDamageSource(attacker);
+    }
+
+    public static boolean isSwinging(LivingEntity entity) {
+        return entity != null && entity.swinging;
+    }
+
+    public static boolean freecamCameraAvailable() {
+        return CameraMembers.SET_POSITION != null && CameraMembers.SET_ROTATION != null;
+    }
+
+    public static boolean freecamCameraPose(Camera camera, Vec3 position, float yaw, float pitch) {
+        if (!freecamCameraAvailable()) return false;
+        try {
+            CameraMembers.SET_POSITION.invokeExact(camera, position);
+            CameraMembers.SET_ROTATION.invokeExact(camera, yaw, pitch);
+            return true;
+        } catch (Throwable failure) {
+            return false;
+        }
     }
 
     public static void moveVector(ClientInput input, Vec2 movement) {

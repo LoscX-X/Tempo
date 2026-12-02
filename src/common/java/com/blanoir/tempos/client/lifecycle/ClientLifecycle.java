@@ -34,9 +34,12 @@ import com.blanoir.tempos.client.module.impl.combat.silentaura.SilentAuraRuntime
 import com.blanoir.tempos.client.module.impl.misc.AntiNick;
 import com.blanoir.tempos.client.module.impl.misc.CheckPremium;
 import com.blanoir.tempos.client.module.impl.misc.FreeLook;
+import com.blanoir.tempos.client.module.impl.misc.Freecam;
 import com.blanoir.tempos.client.module.impl.misc.aimdata.AimCollect;
 import com.blanoir.tempos.client.module.impl.misc.antibot.AntiBot;
+import com.blanoir.tempos.client.module.impl.movement.Fly;
 import com.blanoir.tempos.client.module.impl.movement.KeepSprint;
+import com.blanoir.tempos.client.module.impl.movement.Speed;
 import com.blanoir.tempos.client.module.impl.movement.Strafe;
 import com.blanoir.tempos.client.module.impl.network.Backtrack;
 import com.blanoir.tempos.client.module.impl.network.Disabler;
@@ -51,6 +54,7 @@ import com.blanoir.tempos.client.module.impl.player.AutoMLG;
 import com.blanoir.tempos.client.module.impl.player.AutoTotem;
 import com.blanoir.tempos.client.module.impl.player.AutoWeb;
 import com.blanoir.tempos.client.module.impl.player.InvClear;
+import com.blanoir.tempos.client.module.impl.player.NoFall;
 import com.blanoir.tempos.client.module.impl.player.RightClick;
 import com.blanoir.tempos.client.module.impl.player.autosword.AutoSword;
 import com.blanoir.tempos.client.module.impl.player.blockin.BlockIn;
@@ -98,6 +102,7 @@ final class ClientLifecycle {
         RotationManager.init();
         HotbarLease.init();
         FreeLook.INSTANCE.registerEvents();
+        Freecam.INSTANCE.registerEvents();
         Ignore.INSTANCE.registerEvents();
 
         AutoMLG.INSTANCE.registerEvents();
@@ -124,6 +129,8 @@ final class ClientLifecycle {
         AutoMace.INSTANCE.registerEvents();
         SprintReset.INSTANCE.registerEvents();
         Strafe.INSTANCE.registerEvents();
+        Fly.INSTANCE.registerEvents();
+        Speed.INSTANCE.registerEvents();
         SilentAura.INSTANCE.registerEvents();
         CushionAura.INSTANCE.registerEvents();
         CusionRun.INSTANCE.registerEvents();
@@ -167,6 +174,7 @@ final class ClientLifecycle {
         Misplace.INSTANCE.registerEvents();
         KeepSprint.INSTANCE.registerEvents();
         AutoTotem.INSTANCE.registerEvents();
+        NoFall.INSTANCE.registerEvents();
         InvManager.INSTANCE.registerEvents();
         AutoArmor.INSTANCE.registerEvents();
         InvClear.INSTANCE.registerEvents();
@@ -240,7 +248,12 @@ final class ClientLifecycle {
                 () -> CushionAura.INSTANCE.shutdown(client),
                 () -> CusionRun.INSTANCE.shutdown(client),
                 () -> RotationManager.reset(),
+                () -> Freecam.INSTANCE.reset(client),
                 () -> FreeLook.INSTANCE.reset(client),
+                () -> Fly.INSTANCE.reset(client),
+                () -> Speed.INSTANCE.reset(client),
+                () -> NoFall.INSTANCE.reset(client),
+                () -> AntiBot.INSTANCE.reset(client),
                 () -> AutoBlock.INSTANCE.suspend(client),
                 () -> AutoSpear.INSTANCE.suspend(client),
                 () -> AutoMace.INSTANCE.reset(client),

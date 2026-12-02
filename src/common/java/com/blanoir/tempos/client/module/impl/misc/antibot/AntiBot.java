@@ -27,6 +27,7 @@ public final class AntiBot extends ClientFeature {
     public static final AntiBot INSTANCE = new AntiBot();
 
     private final AntiBotState state = new AntiBotState();
+    private final AntiBotSettings settings = new AntiBotSettings(this.state::reset);
     private final BooleanSetting enabled =
             new BooleanSetting.Builder().name("antibot.enabled").defaultValue(false).build();
     private final BooleanSetting hideBot =
@@ -50,7 +51,9 @@ public final class AntiBot extends ClientFeature {
         this.initialized = true;
         Targeting.setIgnoreCheck(this::isBot);
         Targeting.setHiddenEntityCheck(this::shouldHide);
-        EventBus.TICK.register("AntiBot.tick", event -> this.state.tick(event.client()));
+        EventBus.TICK.register(
+                "AntiBot.tick", event -> this.state.tick(event.client(), this.settings.policy()));
+        EventBus.CLIENT_CONTEXT_CHANGED.register("AntiBot.context", event -> this.state.reset());
         EventBus.PACKET_RECEIVE_APPLY.register(
                 "AntiBot.packetReceiveApply",
                 event -> this.state.handlePacket(Minecraft.getInstance(), event.packet()));
@@ -102,7 +105,7 @@ public final class AntiBot extends ClientFeature {
 
     @Override
     public int setEnabled(Minecraft client, boolean value) {
-        if (this.enabled.get() != value) this.state.reset();
+        this.state.reset();
         this.enabled.set(value);
         ClientChat.send(client, "AntiBot " + (value ? "enabled" : "disabled") + ".");
         return 1;
@@ -113,6 +116,10 @@ public final class AntiBot extends ClientFeature {
         return 1;
     }
 
+    public void reset(Minecraft ignoredClient) {
+        this.state.reset();
+    }
+
     @Override
     protected String statusTag() {
         return this.hudTag();
@@ -120,10 +127,9 @@ public final class AntiBot extends ClientFeature {
 
     @Override
     protected Setting[] defineSettings() {
-        return new Setting[] {
-            customChoice("mode", "Mode", this::hudTag, this.modeOptions(), this::setMode)
-                    .withDefault("advanced"),
-            hideBot.describeStored("hide_bot", "HideBot", this::setHideBot)
-        };
+        return settings.append(
+                customChoice("mode", "Mode", this::hudTag, this.modeOptions(), this::setMode)
+                        .withDefault("advanced"),
+                hideBot.describeStored("hide_bot", "HideBot", this::setHideBot));
     }
 }

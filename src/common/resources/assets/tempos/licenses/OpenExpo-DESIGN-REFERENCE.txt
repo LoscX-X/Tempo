@@ -1,0 +1,24 @@
+OpenExpo design reference
+
+Reference: the user-provided local E:/McEnv/skid/expo/OpenExpo source tree,
+reviewed offline on 2026-12-02. The local directory name and its own notices
+identify this copy; upstream identity and provenance were not independently
+authenticated.
+
+The Velocity Reduce responsibility (using attacks during a bounded knockback
+window to obtain horizontal attack slowdown) was compared with Augustus
+Intave and re-expressed through Tempos's existing target geometry, cooldown,
+input submission and KeepSprint coordination. OpenExpo's raw attack-packet
+submission, manual velocity multiplication, target helper and incoming-packet
+holding queue are not included in this adaptation.
+
+Other local client trees were used for a source comparison of Velocity mode
+families. That comparison does not claim complete equivalence or import their
+launchers, authentication, remote services, dependencies or binary assets.
+
+The supplied OpenExpo root LICENSE states MIT License, copyright (c) 2026
+NoHackClient. A verbatim copy is retained as OpenExpo-MIT-LICENSE.txt. The
+notice records the supplied source statement rather than independently
+verifying the provenance or rights of the complete reconstructed tree.
+
+No target project, script, class or binary was run during this work.

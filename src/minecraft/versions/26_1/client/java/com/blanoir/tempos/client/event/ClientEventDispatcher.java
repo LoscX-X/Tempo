@@ -21,10 +21,15 @@ import com.blanoir.tempos.client.module.impl.misc.AntiNick;
 import com.blanoir.tempos.client.module.impl.misc.ArmorHide;
 import com.blanoir.tempos.client.module.impl.misc.ChatFilter;
 import com.blanoir.tempos.client.module.impl.misc.FreeLook;
+import com.blanoir.tempos.client.module.impl.misc.Freecam;
 import com.blanoir.tempos.client.module.impl.misc.StaticFov;
 import com.blanoir.tempos.client.module.impl.misc.antibot.AntiBot;
 import com.blanoir.tempos.client.module.impl.movement.KeepSprint;
 import com.blanoir.tempos.client.module.impl.movement.NoJumpDelay;
+import com.blanoir.tempos.client.module.impl.movement.NoSlow;
+import com.blanoir.tempos.client.module.impl.movement.Step;
+import com.blanoir.tempos.client.module.impl.player.InvWalk;
+import com.blanoir.tempos.client.module.impl.player.NoFall;
 import com.blanoir.tempos.client.module.impl.movement.Sprint;
 import com.blanoir.tempos.client.module.impl.render.AntiDebuff;
 import com.blanoir.tempos.client.module.impl.render.Chams;
@@ -134,7 +139,15 @@ public final class ClientEventDispatcher {
                             || com.blanoir.tempos.client.render.VisualModelCapture.requested();
             case "combat.reach.pick" ->
                     Reach.INSTANCE.isEnabled() || EventBus.PICK_RESULT.listenerCount() != 0;
-            case "render.freelook.turn", "render.freelook.rotation", "render.freelook.distance" ->
+            case "render.freecam.align" ->
+                    Freecam.INSTANCE.isEnabled() || Freecam.INSTANCE.isActive();
+            case "render.freelook.turn" ->
+                    Freecam.INSTANCE.isEnabled() || Freecam.INSTANCE.isActive()
+                            || FreeLook.INSTANCE.isCameraActive();
+            case "player.nofall.ground" -> NoFall.INSTANCE.isEnabled();
+            case "movement.step.height" -> Step.INSTANCE.isEnabled();
+            case "movement.noslow.item_speed" -> NoSlow.INSTANCE.isEnabled();
+            case "render.freelook.rotation", "render.freelook.distance" ->
                     FreeLook.INSTANCE.isCameraActive();
             default -> true;
         };
@@ -147,7 +160,21 @@ public final class ClientEventDispatcher {
                         && arguments.length == 2
                         && arguments[0] instanceof Double horizontal
                         && arguments[1] instanceof Double vertical
-                        && FreeLook.INSTANCE.turn(hook.owner(), horizontal, vertical)) hook.value(false);
+                        && (Freecam.INSTANCE.turn(hook.owner(), horizontal, vertical)
+                                || FreeLook.INSTANCE.turn(hook.owner(), horizontal, vertical))) hook.value(false);
+            }
+            case "render.freecam.align" -> Freecam.INSTANCE.alignCamera(hook.owner());
+            case "player.nofall.ground" -> {
+                if (hook.value() instanceof Boolean value)
+                    hook.value(NoFall.INSTANCE.onGround(Minecraft.getInstance(), hook.owner(), value));
+            }
+            case "movement.step.height" -> {
+                if (hook.value() instanceof Float value)
+                    hook.value(Step.INSTANCE.maxUpStep(Minecraft.getInstance(), hook.owner(), value));
+            }
+            case "movement.noslow.item_speed" -> {
+                if (hook.value() instanceof Float value)
+                    hook.value(NoSlow.INSTANCE.itemUseSpeedMultiplier(Minecraft.getInstance(), hook.owner(), value));
             }
             case "render.freelook.rotation" -> {
                 if (hook.argument() instanceof Float index && hook.value() instanceof Float value)
@@ -518,6 +545,8 @@ public final class ClientEventDispatcher {
             return;
         }
 
+        Freecam.INSTANCE.filterInput(client, keyboard);
+        if (!Freecam.INSTANCE.isActive()) InvWalk.INSTANCE.applyInput(client, keyboard);
         Input filtered = Scaffold.filterMovementInput(client, keyboard.keyPresses);
         if (filtered != keyboard.keyPresses) {
             keyboard.keyPresses = filtered;
@@ -569,6 +598,7 @@ public final class ClientEventDispatcher {
 
     private static void publishMovementInputUpdated(KeyboardInput keyboard) {
         EventBus.MOVEMENT_INPUT_UPDATED.post(new MovementInputUpdatedEvent(keyboard));
+        Freecam.INSTANCE.filterInput(Minecraft.getInstance(), keyboard);
     }
 
     private static void publishPickResult() {

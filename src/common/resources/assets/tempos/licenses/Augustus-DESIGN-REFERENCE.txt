@@ -1,0 +1,38 @@
+Augustus design reference
+
+Reference: the user-provided local openaugustus-main source tree, reviewed
+offline on 2026-12-01 and 2026-12-02. Its README identifies it as a source
+reconstruction of Augustus b4.23.3 for Minecraft 1.8.8/1.8.9. That identity,
+upstream authorship and provenance were not independently authenticated.
+
+Reviewed areas:
+- KillAura and Noise2/Noise3/Turbo prediction, point selection, angular
+  motion, curves, noise and parameter organization;
+- Scaffold point, motion, rescue and curve settings;
+- ChestStealer selection, capacity and inventory timing;
+- Velocity's registered mode families, conditions, scaling and hit response;
+- InvManager stack merging and inventory-session timing;
+- FreeCam, Fly, Speed, Step, NoSlow and NoFall's general responsibilities;
+- GuiMove input eligibility (re-expressed as InvWalk) and AntiBot evidence
+  collection, thresholds and optional filters.
+
+Selected responsibilities were re-expressed in Tempos's existing SilentAura,
+Scaffold, ChestStealer, Velocity/JumpReset and InvManager architecture. The
+additional movement, view and inventory-input features use the modern local
+game interfaces; InvWalk retains Tempos naming. Existing module defaults are
+preserved, and the seven new modules start disabled with Hide from HUD enabled.
+The implementation is a selected adaptation of design ideas, not a claim of
+complete behavioral equivalence. Backtrack remains a comparison record.
+KeepSprint's existing attack-slowdown hook is also coordinated with the new
+Velocity Reduce mode; this is not a wholesale import of Augustus KeepSprint.
+
+This work does not add the reference client's launcher, authentication,
+telemetry, remote file operations, licensing gates, libraries, native binaries,
+models or external services to Tempos. No original project or target code was
+executed during this review and adaptation.
+
+The supplied tree contains a GPL version 3 text under src/main/resources/LICENSE
+and additional component-specific notices. Their presence alone is not treated
+as verification of a license grant for the complete reconstructed client.
+This record preserves provenance; it does not grant or infer upstream rights.
+Tempos's own project license and existing third-party notices remain in place.

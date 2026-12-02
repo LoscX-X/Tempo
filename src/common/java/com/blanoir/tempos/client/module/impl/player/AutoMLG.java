@@ -25,48 +25,48 @@ import net.minecraft.client.Minecraft;
 public final class AutoMLG extends ClientFeature {
     public static final AutoMLG INSTANCE = new AutoMLG();
 
-    // Legacy storage/module ids are retained for existing profiles and key bindings.
+    // Legacy nofall profiles are migrated at the configuration boundary.
     private final AutoMlgRuntime autoMlg = new AutoMlgRuntime();
     private final BooleanSetting enabled =
-            new BooleanSetting.Builder().name("nofall.enabled").defaultValue(false).build();
+            new BooleanSetting.Builder().name("automlg.enabled").defaultValue(false).build();
     private final DoubleSetting threshold =
             new DoubleSetting.Builder()
-                    .name("nofall.threshold")
+                    .name("automlg.threshold")
                     .defaultValue(3.0D)
                     .range(1.0D, 10.0D)
                     .build();
     private final IntSetting predictTicks =
             new IntSetting.Builder()
-                    .name("nofall.predictTicks")
+                    .name("automlg.predictTicks")
                     .defaultValue(2)
                     .range(1, 5)
                     .build();
     private final BooleanSetting solidCheck =
-            new BooleanSetting.Builder().name("nofall.solidCheck").defaultValue(true).build();
+            new BooleanSetting.Builder().name("automlg.solidCheck").defaultValue(true).build();
     private final BooleanSetting recovery =
-            new BooleanSetting.Builder().name("nofall.recovery").defaultValue(true).build();
+            new BooleanSetting.Builder().name("automlg.recovery").defaultValue(true).build();
     private final ModeSetting<SilentPacketRotation.Mode> rotation =
             new ModeSetting.Builder<SilentPacketRotation.Mode>()
-                    .name("nofall.rotation")
+                    .name("automlg.rotation")
                     .defaultValue(SilentPacketRotation.Mode.INSTANT)
                     .option(SilentPacketRotation.Mode.INSTANT, "instant")
                     .option(SilentPacketRotation.Mode.SMOOTH, "smooth")
                     .build();
     private final IntSetting smoothTurnTicks =
             new IntSetting.Builder()
-                    .name("nofall.smoothTurnTicks")
+                    .name("automlg.smoothTurnTicks")
                     .defaultValue(2)
                     .range(1, 5)
                     .build();
     private final IntSetting smoothReturnTicks =
             new IntSetting.Builder()
-                    .name("nofall.smoothReturnTicks")
+                    .name("automlg.smoothReturnTicks")
                     .defaultValue(2)
                     .range(1, 5)
                     .build();
 
     private AutoMLG() {
-        super("nofall", "AutoMLG");
+        super("automlg", "AutoMLG");
     }
 
     @Override
@@ -180,13 +180,13 @@ public final class AutoMLG extends ClientFeature {
 
     @Override
     public boolean isEnabled() {
-        return Settings.getBoolean("nofall.enabled", false);
+        return Settings.getBoolean("automlg.enabled", false);
     }
 
     @Override
     protected Setting[] defineSettings() {
         return PlacementSettings.append(
-                "nofall",
+                "automlg",
                 new Setting[] {
                     rotation.describeStored("rotation", "Rotation", this::setRotation),
                     smoothTurnTicks

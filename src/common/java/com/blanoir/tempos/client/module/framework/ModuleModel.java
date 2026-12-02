@@ -46,7 +46,7 @@ public final class ModuleModel {
                         "hide",
                         "Hide from HUD",
                         "module." + normalized + ".hide",
-                        false,
+                        HudPolicy.defaultHidden(normalized),
                         (client, value) -> {
                             Settings.setBoolean("module." + normalized + ".hide", value);
                             return 1;

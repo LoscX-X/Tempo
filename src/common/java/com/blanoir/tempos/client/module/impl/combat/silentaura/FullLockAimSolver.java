@@ -34,6 +34,14 @@ public final class FullLockAimSolver {
         float previousPitch = state.pitch;
         Vec3 leadPoint = fullLockLeadPoint(state, parameters, client, target, point, delta);
         Rotation desired = AimAngles.rotationTo(client.player.getEyePosition(), leadPoint);
+        desired =
+                AuraReachRecovery.recover(
+                        client,
+                        target,
+                        client.player.getEyePosition(),
+                        point,
+                        desired,
+                        parameters.throughBlocks());
         state.yaw += AngleMath.wrappedAngleDifference(state.yaw, desired.yaw());
         state.pitch = Math.clamp(desired.pitch(), -90.0F, 90.0F);
         state.yawVelocity =

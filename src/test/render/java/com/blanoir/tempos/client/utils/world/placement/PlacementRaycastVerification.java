@@ -95,7 +95,7 @@ public final class PlacementRaycastVerification {
                     "autobed",
                     "blockin",
                     "scaffold",
-                    "nofall",
+                    "automlg",
                     "fastplace"
                 }) {
             var policy = new PlacementRayPolicy(module);

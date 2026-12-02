@@ -1,0 +1,66 @@
+Remix R1.4 TextGUI source provenance
+
+Mirror input:
+https://github.com/I2rys/DCMCHClients/tree/main/Remix%20R1.4
+File: Remix.jar, 18,898,071 bytes
+Git blob SHA-1: 438572d0ffdfc6ae62e3045e51a78973a9b77c19
+SHA-256: 0c756a18f20639aa9b00af58f9a8f54d47e2a16e69bcaa8628a9a7afca01cf55
+Static identifiers: j/m/d/n.skd resolves to "Remix"; n.skg is 1.4.
+Hud class j/m/d/m/t/t.class SHA-256:
+c3f74608f6881c295d27ec4f98629ccfff8646bea7c80eb6bf10ebfc398cdeef
+
+Only the module-list method c(q), related settings and enums, source RGB
+palettes, random/rainbow formulas and the suffix format were adapted.
+Five themes: Rounded, Flat, Old, Test, Exhibition.
+Ten palettes and six sorting modes are retained.
+Alpha means 2-second RGB breathing, not opacity; common Tempos Alpha still
+controls opacity. Client color is exposed separately, initially #2ecc71
+(the source bootstrap selects ColorManager.hqk).
+BorderSize 1 (0..5, step .5), breathing true and Modlist true are retained.
+Old uses Minecraft text and immediate enabled rows, as in the source.
+
+Tempos uses its own fonts, title/FPS controls, module registry, Hide policy,
+drawing/editor API and a frame-time implementation of 250ms slide/height
+transitions. The original asymmetric animation bookkeeping is not loaded.
+Logo/Image, TabGui/Height/Width, coordinates, TPS, server/account display,
+other HUD elements, original fonts, class loader, authentication, network
+and initialization code are excluded. Source glyph metrics and exact
+animation timing have not been verified against a running original client.
+
+Obfuscation constants were recovered as data: ZIP read, restore a known
+eight-byte GZIP header, decompress, parse class-file constants. The original
+ClassLoader/defineClass/newInstance methods were never invoked.
+Trusted CFR 0.152 parsed selected bytes; no original client classes were run
+or put on the JVM application class path. The original JAR is not a Tempos
+resource/dependency, and no original class file is shipped by this adaptation.
+
+The mirror's LICENSE, copied below, states Copyright (c) 2021 Trac3D1y / MIT.
+That mirror declaration does not independently establish the original Remix
+client's authorship or licensing. Original upstream licensing is unverified.
+Static extraction/adaptation: 2026-12-02 (Asia/Shanghai).
+No Tempos compile, build, target execution or game validation was performed
+by this task.
+
+--- Mirror LICENSE (https://github.com/I2rys/DCMCHClients/blob/main/LICENSE) ---
+
+MIT License
+
+Copyright (c) 2021 Trac3D1y
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

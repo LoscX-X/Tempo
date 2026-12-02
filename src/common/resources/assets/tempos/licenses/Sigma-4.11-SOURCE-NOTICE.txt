@@ -1,0 +1,30 @@
+Sigma 4.11 TextGUI source provenance
+
+Source mirror:
+https://github.com/AwayXD/Sigma-4.11
+src/info/sigmaclient/module/impl/hud/Enabled.java
+Reported Git blob: 05ee656e58a91ff24da24ddd65c93122ca807a37
+Related source-only references: FontManager.java, Module.java (category/random
+colors), ColorManager.java, animate/Opacity.java, Translate.java, AnimationUtil.java.
+
+Independent port reference:
+https://github.com/FatMolePanda/Sigma-4.11-Forge
+src/main/java/info/sigmaclient/Client.java declares version "v4.11".
+Its Enabled.java retains the matching list settings and rendering paths.
+The AwayXD mirror names itself 4.11, but Client.java / the Sigma title were edited
+to "Dev"; its Jigsaw title still says "4.11". These are community source mirrors,
+not a verified official release binary. The unrelated collection Sigma folder
+declares v3.9 and was not used as the 4.11 renderer.
+
+Adaptation scope: Enabled.drawArraylist, its TextGUI settings, palettes and
+Slide / Smooth arithmetic. Sigma and Jigsaw list modes are both retained.
+Source font files, Jigsaw logo, potion HUD, keystrokes, chat alerts, container
+animation, initialization, login/HWID/network code and binaries are excluded.
+Tempos supplies its existing Inter / Minecraft fonts and common custom title,
+scale, position and editor API. Suffix placement uses the measured right edge
+rather than the original font renderer's hard-coded -2 correction.
+
+No original client or build script was run. No upstream LICENSE was found at
+the reviewed source roots; this provenance record does not assert or grant one.
+Original authorship is not independently verified. Static retrieval:
+2026-12-02 (Asia/Shanghai).

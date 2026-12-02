@@ -124,6 +124,8 @@ final class ModuleCard extends Widget {
                     () -> field.value.getAsBoolean());
             case "choice" -> new Choice(s.name(), s.options(), () -> field.value.getAsString(),
                     next -> model.set(row,s,new JsonPrimitive(next)));
+            case "info" -> new Choice(s.name(), java.util.List.of(), () -> field.value.getAsString(),
+                    ignored -> {});
             case "entity_list", "mob_list", "item_list", "block_list" -> new EntityListEditor(s.name(), s.type(), () -> s.value().get().getAsJsonArray(),
                     next -> model.set(row,s,next));
             case "integer", "number", "range" -> {

@@ -15,6 +15,7 @@ public final class SilentAuraRotationController {
     private final AimState state = new AimState();
     private final AimProfile aimType;
     private final boolean fullLockMode;
+    private final AdaptiveAimStrategy advanced = new AdaptiveAimStrategy();
     private Vec3 learnedPoint;
 
     public SilentAuraRotationController(boolean lockMode) {
@@ -68,17 +69,24 @@ public final class SilentAuraRotationController {
         state.targetId = target.getId();
         learnedPoint = point;
         AimParameters parameters = parameters(throughBlocks);
-        PredictiveAimSolver.observe(state, aimType, parameters, client, target, deltaSeconds);
+        // FullLock explicitly keeps its own controller, regardless of the saved
+        // optional trajectory. Predict passes no policy and keeps the original math.
+        AdaptiveAimStrategy strategy =
+                !fullLockMode && AdvancedAimSettings.trajectory() != AdvancedAimSettings.Trajectory.PREDICT
+                        ? advanced : null;
+        if (strategy != null) strategy.prepareTick(state, parameters, client, target);
+        PredictiveAimSolver.observe(state, aimType, parameters, client, target, deltaSeconds, strategy);
         if (fullLockMode) {
             FullLockAimSolver.solve(state, parameters, client, target, point, deltaSeconds);
             return;
         }
         PredictiveAimSolver.solve(
-                state, aimType, parameters, client, target, point, deltaSeconds, targetChanged);
+                state, aimType, parameters, client, target, point, deltaSeconds, targetChanged, strategy);
     }
 
     public void returnToCamera(Minecraft client, double deltaSeconds) {
         learnedPoint = null;
+        advanced.reset();
         var currentPlayer = client == null ? null : client.player;
         state.targetId = -1;
         state.crossingTarget = false;
@@ -136,6 +144,10 @@ public final class SilentAuraRotationController {
         return learnedPoint;
     }
 
+    void confirmSent(int tick, float yaw, float pitch) {
+        if (!fullLockMode && !state.returning) advanced.confirmSent(tick, yaw, pitch);
+    }
+
     public void beginFrom(float yaw, float pitch) {
         clear();
         state.yaw = yaw;
@@ -173,6 +185,7 @@ public final class SilentAuraRotationController {
 
     public void clear() {
         learnedPoint = null;
+        advanced.reset();
         state.active = state.returning = false;
         state.targetId = -1;
         state.yawVelocity = state.pitchVelocity = 0.0F;

@@ -2,6 +2,7 @@ package com.blanoir.tempos.client.module.impl.world.scaffold;
 
 import com.blanoir.tempos.client.access.MinecraftClientAccess;
 import com.blanoir.tempos.client.chat.ClientChat;
+import com.blanoir.tempos.client.config.Settings;
 import com.blanoir.tempos.client.config.settings.BooleanSetting;
 import com.blanoir.tempos.client.config.settings.DoubleSetting;
 import com.blanoir.tempos.client.config.settings.IntSetting;
@@ -223,6 +224,7 @@ public final class ScaffoldManager {
     private static int legitUnsneakDelayMillis = -1;
     private static int tellyBlocksThisJump;
     private static int tellyAirTicks;
+    private static final TellyFlightState TELLY_FLIGHT = new TellyFlightState();
     private static final GodBridgeRotation GOD_BRIDGE_ROTATION = new GodBridgeRotation();
     private static final GodBridgeSneak GOD_BRIDGE_EDGE_SNEAK = new GodBridgeSneak();
     private static final GodBridgePath GOD_BRIDGE_PATH = new GodBridgePath();
@@ -234,6 +236,9 @@ public final class ScaffoldManager {
     private static float renderPitch;
     private static final PlacementRotations PLACEMENT_ROTATIONS = new PlacementRotations();
     private static final ScaffoldAimMotion AIM_MOTION = new ScaffoldAimMotion();
+    private static AimConfiguration aimConfiguration;
+    private static long aimSettingsRevision = Long.MIN_VALUE;
+    private static long aimValuesEpoch = Long.MIN_VALUE;
     private static Object placementRotationConnection;
     private static boolean silentInputAllowsSprint = true;
     private static double lastServerX;
@@ -280,6 +285,7 @@ public final class ScaffoldManager {
         EventBus.PACKET_SEND_POST.register(
                 "ScaffoldManager.onPacketSendPost", ScaffoldManager::onPacketSendPost);
         normalizeRanges();
+        refreshAimConfiguration();
         if (enabled()) enableState(Minecraft.getInstance());
     }
 
@@ -293,6 +299,7 @@ public final class ScaffoldManager {
     }
 
     public static boolean shouldApplyRotation() {
+        refreshAimConfiguration();
         Minecraft client = Minecraft.getInstance();
         return enabled()
                 && !placementSuspended()
@@ -332,6 +339,7 @@ public final class ScaffoldManager {
     }
 
     public static Rotation packetRotation() {
+        refreshAimConfiguration();
         Rotation result =
                 ROTATION.commit(
                         new Rotation(outgoingYaw, outgoingPitch),
@@ -350,12 +358,20 @@ public final class ScaffoldManager {
 
     /** Acquire before any trajectory/face search can reuse the previous tenure's state. */
     private static boolean acquireRotation(Minecraft client) {
+        if (returningTellySelected()
+                && scaffoldPath == ScaffoldPath.TELLY
+                && RotationLease.busyFor(ROTATION)) {
+            invalidateTellyAimOwnership();
+            return false;
+        }
         if (ROTATION.active()) return true;
+        TELLY_FLIGHT.clearAim();
         Rotation camera = new Rotation(client.player.getYRot(), client.player.getXRot());
         return ROTATION.acquire(
                 new RotationRequest(camera.yaw(), camera.pitch(), 1, .35F, null),
                 camera,
                 start -> {
+                    TELLY_FLIGHT.clearAim();
                     AIM_MOTION.rebase(start);
                     outgoingYaw = renderYaw = start.yaw();
                     outgoingPitch = renderPitch = start.pitch();
@@ -417,7 +433,8 @@ public final class ScaffoldManager {
         }
         if (!(event.packet() instanceof ServerboundMovePlayerPacket movement)) return;
         if (!RotationManager.observed(event.packet())) return;
-        if (ROTATION.active()) AIM_MOTION.confirm(RotationManager.latest().rotation());
+        if (ROTATION.active())
+            AIM_MOTION.confirm(RotationManager.latest().rotation(), currentPlayer.tickCount);
 
         double fallbackX = serverPositionValid ? lastServerX : currentPlayer.getX();
         double fallbackY = serverPositionValid ? lastServerY : currentPlayer.getY();
@@ -465,12 +482,9 @@ public final class ScaffoldManager {
     }
 
     public static int setMode(Minecraft client, String value) {
-        ScaffoldMode before = scaffoldMode();
+        refreshAimConfiguration();
         MODE.deserialize(value);
-        if (enabled() && scaffoldMode() != before) {
-            disableState(client);
-            enableState(client);
-        }
+        refreshAimConfiguration();
         return 1;
     }
 
@@ -735,12 +749,14 @@ public final class ScaffoldManager {
     }
 
     private static void tick(Minecraft client) {
+        refreshAimConfiguration();
         if (!enabled()) return;
         if (placementSuspended()) {
             shutdown(client);
             return;
         }
         if (!ClientReady.gameplay(client)) {
+            TELLY_FLIGHT.reset();
             renderTarget = null;
             renderHit = null;
             return;
@@ -755,7 +771,14 @@ public final class ScaffoldManager {
             rotationInitialized = placementRotationStarted = false;
             return;
         }
-        if (SilentPacketRotation.shouldApplyRotation()) return;
+        boolean externalRotation = SilentPacketRotation.shouldApplyRotation();
+        if (returningTellySelected()) {
+            if (client.player.onGround()) TELLY_FLIGHT.reset();
+            if (externalRotation || RotationLease.busyFor(ROTATION)) {
+                invalidateTellyAimOwnership();
+            }
+        }
+        if (externalRotation) return;
 
         updateGroundState(client);
         updateBlockSlot(client);
@@ -857,15 +880,20 @@ public final class ScaffoldManager {
                     new PlacementIntent(
                             nextTellyPlacementPos(client, client.player.position()), false);
             int airDelay = tellyBlocksThisJump == 0 ? effectiveTellyDelay(client, intent) : 0;
+            boolean ordinaryFlight = ordinaryTellyFlight(client);
+            if (ordinaryFlight) airDelay = TELLY_FLIGHT.deadline(airDelay);
             int remainingAirDelay = Math.max(0, airDelay - tellyAirTicks);
             if (tellyBlocksThisJump > 0 && tellyFeetCovered(client)) {
                 clearTellyAim();
                 return;
             }
-            if (remainingAirDelay > 0
-                    && tellyAirTicks
-                            < TellyTiming.rotationStartTick(
-                                    TELLY_EARLY_ROTATION.get(), tellyRotationDelay(), airDelay)) {
+            boolean waitingForRotation =
+                    ordinaryFlight
+                            ? TELLY_FLIGHT.waitingForRotation(
+                                    tellyAirTicks, TELLY_EARLY_ROTATION.get(), tellyRotationDelay())
+                            : tellyAirTicks < TellyTiming.rotationStartTick(
+                                    TELLY_EARLY_ROTATION.get(), tellyRotationDelay(), airDelay);
+            if (remainingAirDelay > 0 && waitingForRotation) {
                 clearTellyAim();
                 return;
             }
@@ -953,6 +981,11 @@ public final class ScaffoldManager {
         Vec3 planningPosition = client.player.position();
         Vec3 planningEye = client.player.getEyePosition();
         PlacementIntent intent = requestedIntent;
+        Rotation correctionBase = new Rotation(placementBaseYaw(client), placementBasePitch(client));
+        ScaffoldFacePoints.Preference preference =
+                verticalTower || godBridgePlacement()
+                        ? ScaffoldFacePoints.Preference.DEFAULT
+                        : aimPolicy(intent.rescue()).points();
         BlockAim aim =
                 verticalTower
                         ? findVanillaTowerAim(
@@ -961,22 +994,29 @@ public final class ScaffoldManager {
                                 ? findGodBridgeAim(
                                         client, planningPosition, planningEye, intent.desired())
                                 : findPlacementAim(
-                                        client, planningPosition, planningEye, intent.desired());
+                                        client, planningPosition, planningEye, intent.desired(), intent.rescue());
 
         renderTarget = aim == null ? intent.desired() : aim.target().placePos();
         renderHit = aim == null ? null : aim.hit();
         if (aim == null || placementHand(client) == null || blockCount <= 0) {
-            if (aim == null) clearTellyAim();
+            if (aim == null && holdTellyAim(client)) return;
+            if (aim == null || returningTellySelected() && scaffoldPath == ScaffoldPath.TELLY) {
+                clearTellyAim();
+            }
             return;
         }
 
         BlockTarget target = aim.target();
         if (!replaceable(client, target.placePos())) {
+            if (ordinaryTellyFlight(client)) TELLY_FLIGHT.clearAim();
             if (!verticalTower) {
                 lastTellyPlacePos = target.placePos();
                 lastTellyPlaceTick = client.player.tickCount;
             }
             return;
+        }
+        if (ordinaryTellyFlight(client) && !intent.rescue()) {
+            TELLY_FLIGHT.legalAim(client.player.tickCount);
         }
 
         PlacementStep step =
@@ -986,13 +1026,14 @@ public final class ScaffoldManager {
                                 client, planningEye, aim, intent.rescue(), remainingAirDelay);
         if (remainingAirDelay > 0) {
             Rotation rotation = step.rotation();
+            if (!preference.accepts(rotation, correctionBase)) return;
             if (ROTATION.acquire(
                     new RotationRequest(rotation.yaw(), rotation.pitch(), 1, 0.35F, null))) {
                 publishTellyRotation(client, rotation.yaw(), rotation.pitch());
             }
             return;
         }
-        PlacementStep published = publishPlacementRotation(client, step, verticalTower);
+        PlacementStep published = publishPlacementRotation(client, step, verticalTower, preference, correctionBase);
         if (published == null) {
             return;
         }
@@ -1014,6 +1055,7 @@ public final class ScaffoldManager {
         }
 
         Rotation finalRotation = packetRotation();
+        if (!preference.accepts(finalRotation, correctionBase)) return;
         if (smoothPlacementMotion(verticalTower)
                 && !AIM_MOTION.accepts(client.player.tickCount, finalRotation)) {
             return;
@@ -1051,7 +1093,51 @@ public final class ScaffoldManager {
                 lastTellyPlaceTick = client.player.tickCount;
             }
         }
+        if (blockCount <= 0) TELLY_FLIGHT.clearAim();
         if (shouldSuppressSprint(client)) client.player.setSprinting(false);
+    }
+
+    private static boolean ordinaryTellyFlight(Minecraft client) {
+        return returningTellySelected()
+                && scaffoldPath == ScaffoldPath.TELLY
+                && !tellyBelowRowRescue
+                && !towerRequested(client)
+                && !client.player.onGround();
+    }
+
+    /** Missing faces may only brake/hold a look; no old target or hit is retained. */
+    private static boolean holdTellyAim(Minecraft client) {
+        if (!ordinaryTellyFlight(client)
+                || !ROTATION.active()
+                || !rotationInitialized
+                || SilentPacketRotation.shouldApplyRotation()
+                || RotationLease.busyFor(ROTATION)
+                || blockCount <= 0
+                || placementHand(client) == null
+                || !TELLY_FLIGHT.holdsAim(
+                        client.player.tickCount, aimConfiguration.advanced().tellyAimLossHoldTicks())) {
+            return false;
+        }
+        AIM_MOTION.clearCurve();
+        Rotation held = new Rotation(sentYaw(), sentPitch());
+        if (smoothPlacementMotion(false)) {
+            held = aimMotion().sample(
+                    client.player.tickCount, held, client.options.sensitivity().get(),
+                    placementRotationStarted ? TELLY_TRACK_SPEED.get() : TELLY_START_SPEED.get(),
+                    ROTATION_PLAN_TICKS.get());
+        }
+        if (!ROTATION.acquire(new RotationRequest(held.yaw(), held.pitch(), 1, .35F, null))) {
+            TELLY_FLIGHT.clearAim();
+            return false;
+        }
+        publishTellyRotation(client, held.yaw(), held.pitch());
+        return true;
+    }
+
+    /** Keep the flight deadline, but discard candidates when another producer owns the look. */
+    private static void invalidateTellyAimOwnership() {
+        TELLY_FLIGHT.clearAim();
+        AIM_MOTION.invalidateCandidates();
     }
 
     /**
@@ -1059,7 +1145,8 @@ public final class ScaffoldManager {
      * both the final packet motion budget and the selected face's ray test.
      */
     private static PlacementStep publishPlacementRotation(
-            Minecraft client, PlacementStep step, boolean verticalTower) {
+            Minecraft client, PlacementStep step, boolean verticalTower,
+            ScaffoldFacePoints.Preference preference, Rotation correctionBase) {
         float pubYaw = step.rotation().yaw();
         float pubPitch = step.rotation().pitch();
         BlockHitResult hit = step.hit();
@@ -1071,6 +1158,7 @@ public final class ScaffoldManager {
                         SilentPacketRotation.packetRotationJitter(),
                         yaw -> SilentPacketRotation.quantizePacketYaw(sentYaw(), yaw),
                         yaw -> {
+                            if (!preference.accepts(new Rotation(yaw, checkedPitch), correctionBase)) return false;
                             if (smoothPlacementMotion(verticalTower)
                                     && !AIM_MOTION.accepts(
                                             client.player.tickCount,
@@ -1120,8 +1208,9 @@ public final class ScaffoldManager {
         if (smoothPlacementMotion(verticalTower)) {
             Rotation pending = AIM_MOTION.pending(client.player.tickCount);
             if (pending != null) {
-                // Send the already-budgeted look without placing; no post-plan jitter or snap.
-                publishTellyRotation(client, pending.yaw(), pending.pitch());
+                Rotation settling = scaffoldPath == ScaffoldPath.TOWER
+                        ? pending : movingSettlingRotation(client, pending);
+                publishTellyRotation(client, settling.yaw(), settling.pitch());
                 return ROTATION.acquire(
                         new RotationRequest(outgoingYaw, outgoingPitch, 1, .35F, null));
             }
@@ -1130,6 +1219,28 @@ public final class ScaffoldManager {
                 PLACEMENT_ROTATIONS.settlingYaw(SilentPacketRotation.packetRotationJitter());
         publishTellyRotation(client, settledYaw, verticalTower ? 90.0F : sentPitch());
         return ROTATION.acquire(new RotationRequest(outgoingYaw, outgoingPitch, 1, 0.35F, null));
+    }
+
+    /** A zero-step plan cannot retire a repeated sent delta without a real look change. */
+    private static Rotation movingSettlingRotation(Minecraft client, Rotation pending) {
+        Rotation actual = RotationManager.start(client);
+        if (pending.yaw() != actual.yaw() || pending.pitch() != actual.pitch()) return pending;
+        float quantum = (float) MouseAngleQuantizer.mouseSensitivityGcd(client.options.sensitivity().get());
+        for (int axis = 0; axis < 2; axis++) {
+            for (int direction = -1; direction <= 1; direction += 2) {
+                Rotation candidate = axis == 0
+                        ? new Rotation(SilentPacketRotation.quantizePacketYaw(
+                                actual.yaw(), actual.yaw() + direction * quantum), actual.pitch())
+                        : new Rotation(actual.yaw(), SilentPacketRotation.quantizePacketPitch(
+                                actual.pitch(), actual.pitch() + direction * quantum));
+                if (!Float.isFinite(candidate.yaw()) || !Float.isFinite(candidate.pitch())
+                        || candidate.yaw() == actual.yaw() && candidate.pitch() == actual.pitch()
+                        || !AIM_MOTION.accepts(client.player.tickCount, candidate)
+                        || PLACEMENT_ROTATIONS.wouldRepeatNext(candidate.yaw())) continue;
+                return candidate;
+            }
+        }
+        return pending;
     }
 
     private static void publishTellyRotation(Minecraft client, float yaw, float pitch) {
@@ -1144,6 +1255,7 @@ public final class ScaffoldManager {
     }
 
     private static void finishTellyLanding() {
+        TELLY_FLIGHT.reset();
         tellyTriggered = false;
         tellyWasAirborne = false;
         scaffoldPath = ScaffoldPath.IDLE;
@@ -1164,12 +1276,14 @@ public final class ScaffoldManager {
     }
 
     private static void enterBelowRowRescue() {
+        TELLY_FLIGHT.reset();
         tellyBelowRowRescue = true;
         tellyTriggered = false;
         scaffoldPath = ScaffoldPath.RESCUE;
     }
 
     private static void finishBelowRowRescue() {
+        TELLY_FLIGHT.reset();
         tellyBelowRowRescue = false;
         tellyTriggered = false;
         tellyWasAirborne = false;
@@ -1210,6 +1324,7 @@ public final class ScaffoldManager {
             return;
         }
         if (towerRequested(client)) {
+            TELLY_FLIGHT.reset();
             if (scaffoldPath != ScaffoldPath.TOWER) {
                 tellyTriggered = false;
                 tellyWasAirborne = false;
@@ -1245,6 +1360,8 @@ public final class ScaffoldManager {
     }
 
     private static void clearTellyAim() {
+        TELLY_FLIGHT.clearAim();
+        AIM_MOTION.clearCurve();
         renderTarget = null;
         renderHit = null;
         // Missing a placeable cell between jumps must not turn Tower back to
@@ -1298,6 +1415,7 @@ public final class ScaffoldManager {
     }
 
     private static void releaseTellyRotation() {
+        TELLY_FLIGHT.clearAim();
         ROTATION.release();
         AIM_MOTION.rebase(new Rotation(sentYaw(), sentPitch()));
         canRotate = false;
@@ -1309,6 +1427,7 @@ public final class ScaffoldManager {
     }
 
     private static void moveInput(MoveInputEvent event) {
+        refreshAimConfiguration();
         Minecraft client = Minecraft.getInstance();
         if (!enabled() || placementSuspended() || !ClientReady.gameplay(client)) {
             silentInputAllowsSprint = true;
@@ -1711,6 +1830,7 @@ public final class ScaffoldManager {
     }
 
     private static void frame(FrameEvent event) {
+        refreshAimConfiguration();
         if (!enabled() || !rotationInitialized || event.client() == null) return;
         Rotation next =
                 RenderAngleSmoothing.render(
@@ -1848,8 +1968,9 @@ public final class ScaffoldManager {
 
     /** Selects the nearest place cell, then the reachable face requiring least rotation. */
     private static BlockAim findPlacementAim(
-            Minecraft client, Vec3 playerPosition, Vec3 eye, BlockPos desired) {
+            Minecraft client, Vec3 playerPosition, Vec3 eye, BlockPos desired, boolean rescue) {
         Rotation base = new Rotation(placementBaseYaw(client), placementBasePitch(client));
+        ScaffoldAdvancedSettings.AimPolicy policy = aimPolicy(rescue);
         BlockAim selected =
                 ScaffoldTargetSelector.select(
                         desired,
@@ -1857,8 +1978,11 @@ public final class ScaffoldManager {
                         collectPlacementTargets(client, playerPosition, desired),
                         MAX_FACE_CANDIDATES,
                         lastTellyPlacePos,
-                        target -> findFaceAim(client, target, eye));
-        return aimMotion().varyPoint(client, RAYS, selected, eye, base, AIM_QUANTIZER, false);
+                        policy.continuity(),
+                        policy.points(),
+                        target -> findFaceAim(client, target, eye, base, policy.points()));
+        BlockAim varied = aimMotion().varyPoint(client, RAYS, selected, eye, base, AIM_QUANTIZER, false);
+        return varied != null && policy.points().accepts(varied.rotation(), base) ? varied : selected;
     }
 
     private static Rotation godBridgeRotation(Minecraft client) {
@@ -1923,8 +2047,8 @@ public final class ScaffoldManager {
     }
 
     /** Face scan validated after modern mouse-GCD quantization. */
-    private static BlockAim findFaceAim(Minecraft client, BlockTarget target, Vec3 eye) {
-        Rotation base = new Rotation(placementBaseYaw(client), placementBasePitch(client));
+    private static BlockAim findFaceAim(Minecraft client, BlockTarget target, Vec3 eye,
+            Rotation base, ScaffoldFacePoints.Preference preference) {
         return ScaffoldFacePoints.resolve(
                 RAYS,
                 switch (FACE_SAMPLING.get()) {
@@ -1937,7 +2061,8 @@ public final class ScaffoldManager {
                 target,
                 eye,
                 base,
-                AIM_QUANTIZER);
+                AIM_QUANTIZER,
+                preference);
     }
 
     /** Use the remaining air delay for turning; the placement deadline stays unchanged. */
@@ -1947,6 +2072,7 @@ public final class ScaffoldManager {
         if (rescue
                 || godBridgeMode() && scaffoldPath == ScaffoldPath.TELLY
                 || instant && remainingAirDelay == 0) {
+            AIM_MOTION.clearCurve();
             return PlacementStep.ready(exact);
         }
         float baseYaw = placementBaseYaw(client);
@@ -1954,23 +2080,28 @@ public final class ScaffoldManager {
         Rotation base = new Rotation(baseYaw, basePitch);
         Rotation limited;
         if (instant) {
+            AIM_MOTION.clearCurve();
             limited = DeadlineRotationStep.step(base, exact.rotation(), remainingAirDelay);
         } else {
             double speed =
                     placementRotationStarted ? TELLY_TRACK_SPEED.get() : TELLY_START_SPEED.get();
-            limited =
-                    PACKET_PLANNER.get()
-                            ? aimMotion()
-                                    .sample(
-                                            client.player.tickCount,
-                                            exact.rotation(),
-                                            client.options.sensitivity().get(),
-                                            speed,
-                                            Math.min(
-                                                    ROTATION_PLAN_TICKS.get(),
-                                                    remainingAirDelay + 1))
-                            : BoundedRotationStep.limitedStep(
-                                    base, exact.rotation(), remainingAirDelay + 1.0F, speed);
+            if (PACKET_PLANNER.get()) {
+                ScaffoldAimMotion motion = aimMotion();
+                Rotation desired = exact.rotation();
+                if (aimConfiguration.advanced().curve()) {
+                    desired = motion.curve(client.player.tickCount, exact.target(), desired,
+                            remainingAirDelay, aimConfiguration.advanced().curveProfile());
+                } else {
+                    motion.clearCurve();
+                }
+                limited = motion.sample(client.player.tickCount, desired,
+                        client.options.sensitivity().get(), speed,
+                        Math.min(ROTATION_PLAN_TICKS.get(), remainingAirDelay + 1));
+            } else {
+                AIM_MOTION.clearCurve();
+                limited = BoundedRotationStep.limitedStep(
+                        base, exact.rotation(), remainingAirDelay + 1.0F, speed);
+            }
         }
         float limitedYaw = limited.yaw();
         float limitedPitch = limited.pitch();
@@ -2012,15 +2143,61 @@ public final class ScaffoldManager {
     }
 
     private static ScaffoldAimMotion aimMotion() {
+        refreshAimConfiguration();
         AIM_MOTION.configure(
-                new ScaffoldAimMotion.MotionProfile(
-                        YAW_ACCELERATION.get(),
-                        PITCH_ACCELERATION.get(),
-                        ACCELERATION_VARIATION.get() / 100.0D,
-                        ACCELERATION_RESPONSE.get()),
-                new ScaffoldAimMotion.PointProfile(
-                        POINT_JITTER_STRENGTH.get(), POINT_JITTER_SPEED.get()));
+                aimConfiguration.motion(), aimConfiguration.points());
         return AIM_MOTION;
+    }
+
+    private static ScaffoldAdvancedSettings.AimPolicy aimPolicy(boolean rescue) {
+        refreshAimConfiguration();
+        return rescue ? aimConfiguration.advanced().rescue() : aimConfiguration.advanced().normal();
+    }
+
+    static void aimConfigurationChanged() {
+        aimSettingsRevision = Long.MIN_VALUE;
+        refreshAimConfiguration();
+    }
+
+    /** Profile replacement also invalidates unchanged values, so old candidates cannot cross imports. */
+    private static void refreshAimConfiguration() {
+        long revision = Settings.revision();
+        long epoch = Settings.valuesEpoch();
+        if (aimConfiguration != null && aimSettingsRevision == revision && aimValuesEpoch == epoch) return;
+        AimConfiguration next = new AimConfiguration(
+                scaffoldMode(), TELLY_ROTATION.get(), FACE_SAMPLING.get(), towerMode(),
+                PACKET_PLANNER.get(), ROTATION_PLAN_TICKS.get(), TELLY_START_SPEED.get(),
+                TELLY_TRACK_SPEED.get(), TELLY_RETURN_SPEED.get(),
+                new TellyFlightConfiguration(TELLY_DELAY_MODE.get(), TELLY_PLACE_DELAY.get(),
+                        TELLY_EARLY_ROTATION.get(), tellyRotationDelay(), TELLY_FLAT.get(),
+                        TELLY_FALL_RESCUE.get()),
+                new ScaffoldAimMotion.MotionProfile(YAW_ACCELERATION.get(), PITCH_ACCELERATION.get(),
+                        ACCELERATION_VARIATION.get() / 100.0D, ACCELERATION_RESPONSE.get()),
+                new ScaffoldAimMotion.PointProfile(POINT_JITTER_STRENGTH.get(), POINT_JITTER_SPEED.get()),
+                ScaffoldAdvancedSettings.configuration());
+        AimConfiguration previous = aimConfiguration;
+        boolean changed = previous != null && (aimValuesEpoch != epoch || !previous.equals(next));
+        aimConfiguration = next;
+        aimSettingsRevision = revision;
+        aimValuesEpoch = epoch;
+        if (!changed) return;
+        TELLY_FLIGHT.reset();
+        AIM_MOTION.invalidateCandidates();
+        renderTarget = null;
+        renderHit = null;
+        canRotate = false;
+        rotationInitialized = placementRotationStarted = false;
+        lastTellyReturnTick = Integer.MIN_VALUE;
+        // Keep actual packet deltas and placement history. A committed window is immutable;
+        // its final angle must still pass the new policy and face checks before any use.
+        Rotation actual = RotationManager.start(Minecraft.getInstance());
+        outgoingYaw = renderYaw = actual.yaw();
+        outgoingPitch = renderPitch = actual.pitch();
+        if (enabled() && previous.mode() != next.mode()) {
+            Minecraft client = Minecraft.getInstance();
+            disableState(client);
+            enableState(client);
+        }
     }
 
     private static boolean shouldStopSprint() {
@@ -2090,6 +2267,7 @@ public final class ScaffoldManager {
     }
 
     private static void enableState(Minecraft client) {
+        TELLY_FLIGHT.reset();
         GOD_BRIDGE_ROTATION.reset();
         GOD_BRIDGE_EDGE_SNEAK.reset();
         GOD_BRIDGE_PATH.reset();
@@ -2132,6 +2310,7 @@ public final class ScaffoldManager {
     }
 
     private static void disableState(Minecraft client) {
+        TELLY_FLIGHT.reset();
         AIM_MOTION.rebase(new Rotation(0, 0));
         GOD_BRIDGE_ROTATION.reset();
         releaseGodBridgeSneaking(client);
@@ -2229,6 +2408,17 @@ public final class ScaffoldManager {
     }
 
     private record PlacementIntent(BlockPos desired, boolean rescue) {}
+
+    private record TellyFlightConfiguration(
+            TellyDelay delayMode, int placeDelay, boolean earlyRotation, int rotationDelay,
+            boolean flat, boolean fallRescue) {}
+
+    private record AimConfiguration(
+            ScaffoldMode mode, TellyRotation rotation, FaceSampling sampling, TowerMode tower,
+            boolean packetPlanner, int planTicks, double startSpeed, double trackSpeed, double returnSpeed,
+            TellyFlightConfiguration flight,
+            ScaffoldAimMotion.MotionProfile motion, ScaffoldAimMotion.PointProfile points,
+            ScaffoldAdvancedSettings.Configuration advanced) {}
 
     private record PlacementStep(BlockTarget target, Rotation rotation, BlockHitResult hit) {
         static PlacementStep ready(BlockAim aim) {

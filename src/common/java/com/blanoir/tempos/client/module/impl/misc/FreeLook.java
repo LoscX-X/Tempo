@@ -69,6 +69,10 @@ public final class FreeLook extends ClientFeature {
     }
 
     private void update(Minecraft client) {
+        if (Freecam.INSTANCE.isActive()) {
+            restore(client);
+            return;
+        }
         if (!this.enabled.get() && this.player == null) return;
         if (!ready(client)) {
             // A GUI toggle can arm the feature; an interrupted active orbit always stops.
@@ -185,6 +189,11 @@ public final class FreeLook extends ClientFeature {
         this.level = null;
         this.previousPerspective = null;
         this.returning = false;
+    }
+
+    /** Yields the temporary perspective without changing the user's saved enable preference. */
+    void suspendCamera(Minecraft client) {
+        restore(client);
     }
 
     public void reset(Minecraft client) {

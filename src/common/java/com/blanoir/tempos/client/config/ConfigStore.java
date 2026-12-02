@@ -10,6 +10,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 
 /** Reads complete JSON documents and publishes snapshots without exposing partial writes. */
 final class ConfigStore {
@@ -37,6 +38,7 @@ final class ConfigStore {
                         || !root.get("bindings").isJsonObject())
                     throw new IllegalArgumentException("Missing modules or bindings");
             } else throw new IllegalArgumentException("Unsupported config format");
+            if (migrateLegacyNames) migrateAutoMlg(root);
             if (migrateLegacyNames && root.has("modules")) {
                 JsonObject modules = root.getAsJsonObject("modules");
                 migrateModuleName(modules, "chatprefix", "prefix");
@@ -67,6 +69,54 @@ final class ConfigStore {
         migrateDisplayName(values, "featurehud.title");
         migrateDisplayName(values, "scoreboardchanger.title");
     }
+
+    /** The old AutoMLG descriptor used nofall; the packet NoFall is a separate feature. */
+    private static void migrateAutoMlg(JsonObject root) {
+        JsonObject modules = root.getAsJsonObject("modules");
+        JsonObject values = root.getAsJsonObject(format(root) == 1 ? "bindings" : "values");
+        if (modules != null && modules.has("automlg")) return;
+        // A canonical values-only document can contain both independent enabled flags.
+        if ((modules == null || !modules.has("nofall"))
+                && values.keySet().stream().anyMatch(key -> key.startsWith("automlg."))) return;
+        // Also accept documents containing only the new packet NoFall.
+        for (String key :
+                List.of("fallDistance", "descendingOnly", "requireLanding", "predictionTicks"))
+            if (values.has("nofall." + key)) return;
+        var previous = modules == null ? null : modules.get("nofall");
+        if (previous != null && previous.isJsonObject()) {
+            var settings = previous.getAsJsonObject().get("settings");
+            if (settings != null && settings.isJsonObject())
+                for (String key :
+                        List.of(
+                                "fall_distance",
+                                "descending_only",
+                                "require_landing",
+                                "prediction_ticks"))
+                    if (settings.getAsJsonObject().has(key)) return;
+        }
+        if (previous != null) modules.add("automlg", modules.remove("nofall"));
+        migrateAutoMlgValues(values);
+    }
+
+    /** Also used when reading legacy .properties, before feature settings are cached. */
+    static void migrateAutoMlgValues(JsonObject values) {
+        for (String key : List.copyOf(values.keySet())) {
+            String renamed =
+                    key.startsWith("nofall.")
+                            ? "automlg." + key.substring("nofall.".length())
+                            : switch (key) {
+                                case "keybind.nofall" -> "keybind.automlg";
+                                case "keybind.mode.nofall" -> "keybind.mode.automlg";
+                                case "module.nofall.hide" -> "module.automlg.hide";
+                                case "clickgui.hidden.nofall" -> "clickgui.hidden.automlg";
+                                default -> null;
+                            };
+            if (renamed == null) continue;
+            var value = values.remove(key);
+            if (!values.has(renamed)) values.add(renamed, value);
+        }
+    }
+
     private static void migrateModuleName(JsonObject modules, String id, String key) {
         var module = modules.get(id);
         if (module == null || !module.isJsonObject()) return;

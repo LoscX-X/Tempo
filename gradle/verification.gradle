@@ -90,6 +90,7 @@ ext.temposJavaChecks = { Map declarations ->
 
 def featureChecks = [
         verifyModuleControls: 'com.blanoir.tempos.client.ui.clickgui.ModuleControlsVerification',
+        verifyAutoMlgIdentity: 'com.blanoir.tempos.client.config.AutoMlgIdentityVerification',
         verifyXrayGroup: 'com.blanoir.tempos.client.ui.clickgui.XrayGroupVerification',
         verifyWorldRenderPass: 'com.blanoir.tempos.client.render.world.WorldRenderPassVerification',
         verifyBlockUnion: 'com.blanoir.tempos.client.render.world.BlockUnionVerification',

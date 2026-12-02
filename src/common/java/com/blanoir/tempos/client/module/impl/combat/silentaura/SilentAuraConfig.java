@@ -141,7 +141,11 @@ public final class SilentAuraConfig {
 
     /** Feature-owned descriptors; keys, defaults, bounds and modes come from the settings above. */
     public static ModuleModel.Setting[] settings() {
-        return Descriptors.ALL.clone();
+        ModuleModel.Setting[] advanced = AdvancedAimSettings.settings();
+        ModuleModel.Setting[] all = new ModuleModel.Setting[Descriptors.ALL.length + advanced.length];
+        System.arraycopy(Descriptors.ALL, 0, all, 0, Descriptors.ALL.length);
+        System.arraycopy(advanced, 0, all, Descriptors.ALL.length, advanced.length);
+        return all;
     }
 
     private static final class Descriptors {

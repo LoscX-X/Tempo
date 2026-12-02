@@ -4,6 +4,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiPredicate;
 
 /** Cursor-free storage batch. Hotbar shuttles always land in an empty player-owned slot. */
 public final class ChestStealPlan {
@@ -19,6 +20,13 @@ public final class ChestStealPlan {
 
     public static List<Swap> build(
             List<ItemStack> stacks, int[] inventorySlots, List<Integer> sources) {
+        return build(stacks, inventorySlots, sources, (slot, item) -> true);
+    }
+
+    /** The live adapter supplies slot permissions and whole-stack limits; the protocol is unchanged. */
+    public static List<Swap> build(
+            List<ItemStack> stacks, int[] inventorySlots, List<Integer> sources,
+            BiPredicate<Integer, ItemStack> accepts) {
         if (inventorySlots.length != 36) return List.of();
         var unique = new java.util.HashSet<Integer>();
         for (int index : inventorySlots)
@@ -32,15 +40,14 @@ public final class ChestStealPlan {
                     || source >= stacks.size()
                     || unique.contains(source)
                     || working.get(source).isEmpty()) continue;
-            int button = empty(working, inventorySlots, 0, 9);
-            if (button < 0) {
-                int storage = empty(working, inventorySlots, 9, 36);
-                if (storage < 0) break;
-                button = 0;
+            Destination destination = destination(working, inventorySlots, working.get(source), accepts);
+            if (destination == null) continue;
+            int button = destination.button();
+            if (destination.storage() >= 0) {
                 append(
                         result,
                         working,
-                        inventorySlots[storage],
+                        inventorySlots[destination.storage()],
                         inventorySlots[button],
                         button,
                         false);
@@ -51,11 +58,34 @@ public final class ChestStealPlan {
         return List.copyOf(result);
     }
 
-    private static int empty(List<ItemStack> stacks, int[] slots, int start, int end) {
-        for (int index = start; index < end; index++)
-            if (stacks.get(slots[index]).isEmpty()) return index;
-        return -1;
+    public static boolean hasDestination(
+            List<ItemStack> stacks, int[] slots, ItemStack item,
+            BiPredicate<Integer, ItemStack> accepts) {
+        if (slots.length != 36) return false;
+        var seen = new java.util.HashSet<Integer>();
+        for (int slot : slots)
+            if (slot < 0 || slot >= stacks.size() || !seen.add(slot)) return false;
+        return destination(stacks, slots, item, accepts) != null;
     }
+
+    private static Destination destination(
+            List<ItemStack> stacks, int[] slots, ItemStack item,
+            BiPredicate<Integer, ItemStack> accepts) {
+        for (int button = 0; button < 9; button++)
+            if (stacks.get(slots[button]).isEmpty() && accepts.test(slots[button], item))
+                return new Destination(button, -1);
+        for (int storage = 9; storage < 36; storage++) {
+            if (!stacks.get(slots[storage]).isEmpty()) continue;
+            for (int button = 0; button < 9; button++) {
+                ItemStack shuttle = stacks.get(slots[button]);
+                if (accepts.test(slots[button], item) && accepts.test(slots[storage], shuttle))
+                    return new Destination(button, storage);
+            }
+        }
+        return null;
+    }
+
+    private record Destination(int button, int storage) {}
 
     private static void append(
             List<Swap> actions,
