@@ -14,9 +14,11 @@ import com.blanoir.tempos.client.module.framework.ModuleInfo;
 import com.blanoir.tempos.client.module.framework.ModuleModel;
 import com.blanoir.tempos.client.module.framework.ModuleModel.Setting;
 import com.blanoir.tempos.client.ui.hud.HudOptions;
+import com.google.gson.JsonPrimitive;
 
 import net.minecraft.client.Minecraft;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 @ModuleInfo(
@@ -44,13 +46,7 @@ public final class TextGui extends ClientFeature {
         BooleanSupplier temposStyle = HudOptions::isTemposStyle;
         BooleanSupplier showTitle = cfgBool("featurehud.showTitle", true);
         return new Setting[] {
-            choice(
-                    "style",
-                    "Style",
-                    "featurehud.style",
-                    "tempos",
-                    HudOptions.styleOptions(),
-                    HudOptions::setStyle),
+            styleSetting(),
             choice(
                             "novoline_background",
                             "Novoline background",
@@ -643,6 +639,40 @@ public final class TextGui extends ClientFeature {
                     HudOptions::setCharacterColorSpread)
                     .visibleWhen(temposStyle),
             integer("alpha", "Alpha", "featurehud.alpha", 100, 0, 100, 1, HudOptions::setAlpha)
+        };
+    }
+
+    private static Setting styleSetting() {
+        Setting stored = choice(
+                "style", "Style", "featurehud.style", "tempos",
+                HudOptions.styleOptions(), HudOptions::setStyle);
+        List<String> ids = stored.options();
+        List<String> names = ids.stream().map(TextGui::styleName).toList();
+        // Display client names while keeping the existing profile IDs and style dispatch.
+        return new Setting(
+                stored.id(), stored.name(), stored.type(),
+                () -> new JsonPrimitive(styleName(stored.value().get().getAsString())),
+                null, null, null, names,
+                (client, value) -> {
+                    String selected = value.getAsString();
+                    int index = names.indexOf(selected);
+                    stored.apply().apply(client,
+                            new JsonPrimitive(index >= 0 ? ids.get(index) : selected));
+                }).withDefault(styleName(stored.defaultValue().getAsString()));
+    }
+
+    private static String styleName(String id) {
+        return switch (id) {
+            case "tempos" -> "Tempos";
+            case "novoline" -> "Novoline";
+            case "flux_b14" -> "Flux";
+            case "jello" -> "Jello";
+            case "sigma_4_11" -> "Sigma";
+            case "open_astolfo" -> "Astolfo";
+            case "remix" -> "Remix";
+            case "adjust" -> "Adjust";
+            case "astralis" -> "Astralis";
+            default -> id;
         };
     }
 

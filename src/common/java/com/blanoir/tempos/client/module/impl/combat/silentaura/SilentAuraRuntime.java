@@ -11,6 +11,7 @@ import com.blanoir.tempos.client.manager.rotation.RotationManager;
 import com.blanoir.tempos.client.manager.rotation.RotationRequest;
 import com.blanoir.tempos.client.manager.rotation.SilentPacketRotation;
 import com.blanoir.tempos.client.manager.targeting.Targeting;
+import com.blanoir.tempos.client.module.impl.combat.Displace;
 import com.blanoir.tempos.client.module.impl.combat.cushionaura.CushionAura;
 import com.blanoir.tempos.client.utils.rotation.Rotation;
 
@@ -492,7 +493,15 @@ public final class SilentAuraRuntime {
 
     /** External rotations invalidate both the old trajectory and its packet history. */
     private static void pauseForExternalRotation() {
-        clearRotation();
+        if (!Displace.INSTANCE.holdsAuraAttack()) {
+            clearRotation();
+            return;
+        }
+        // Displace retains one already-qualified attack intent, not the old trajectory/proof.
+        MODES.clearRotations();
+        MODES.resetPackets();
+        sent = SentRotation.invalid();
+        ROTATION_LEASE.release();
     }
 
     public record SentRotation(

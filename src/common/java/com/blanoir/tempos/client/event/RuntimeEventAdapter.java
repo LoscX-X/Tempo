@@ -29,7 +29,9 @@ import com.blanoir.tempos.client.manager.rotation.RotationManager;
 import com.blanoir.tempos.client.manager.rotation.RotationQuantizer;
 import com.blanoir.tempos.client.manager.rotation.SilentPacketRotation;
 import com.blanoir.tempos.client.module.impl.combat.SilentAura;
+import com.blanoir.tempos.client.module.impl.combat.Displace;
 import com.blanoir.tempos.client.module.impl.combat.SprintReset;
+import com.blanoir.tempos.client.module.impl.combat.aim.AimAssist;
 import com.blanoir.tempos.client.module.impl.combat.critical.Critical;
 import com.blanoir.tempos.client.module.impl.network.Backtrack;
 import com.blanoir.tempos.client.module.impl.player.AntiLava;
@@ -202,35 +204,58 @@ public final class RuntimeEventAdapter {
         if (!(event.minecraft() instanceof Minecraft client)) return;
         var player = client.player;
         if (event.phase() == RuntimeEvents.Phase.START) {
+            ActionCapture silentAttackCapture = null;
             boolean automated =
                     event.kind() == RuntimeEvents.Kind.ATTACK
                             ? CombatInputController.isInvokingTargetAttack()
                             : SilentPacketRotation.isInvokingSimulatedUse();
             if (!automated && RotationLease.hasSilentRotation()) {
-                event.control().cancel();
-                return;
+                EntityHitResult hit =
+                        event.kind() == RuntimeEvents.Kind.ATTACK
+                                ? AimAssist.INSTANCE.silentAttackHit(client)
+                                : null;
+                if (hit == null) {
+                    event.control().cancel();
+                    return;
+                }
+                silentAttackCapture =
+                        actionCaptures.computeIfAbsent(client, ignored -> new ActionCapture());
+                replaceAttackHit(client, silentAttackCapture, hit);
             }
-            Rotation manualRotation = RotationLease.manualRotation();
-            if (event.kind() == RuntimeEvents.Kind.USE
-                    && !automated
-                    && manualRotation != null
-                    && player != null
-                    && !RotationManager.same(
-                            manualRotation, new Rotation(player.getYRot(), player.getXRot()))) {
-                event.control().cancel();
-                return;
+            boolean started = false;
+            try {
+                Rotation manualRotation = RotationLease.manualRotation();
+                if (event.kind() == RuntimeEvents.Kind.USE
+                        && !automated
+                        && manualRotation != null
+                        && player != null
+                        && !RotationManager.same(
+                                manualRotation, new Rotation(player.getYRot(), player.getXRot()))) {
+                    event.control().cancel();
+                    return;
+                }
+                if (publishActionPre(client, event.kind())) {
+                    event.control().cancel();
+                    return;
+                }
+                if (event.kind() == RuntimeEvents.Kind.USE
+                        && !automated
+                        && (Scaffold.cancelUseAction() || SilentAura.shouldSuppressUseAction(client))) {
+                    event.control().cancel();
+                    return;
+                }
+                beginAction(client, event.kind());
+                started = true;
+            } finally {
+                // The loader also emits END for a cancelled START. Restore now,
+                // without leaving a target that END could treat as dispatched.
+                if (silentAttackCapture != null && !started) {
+                    event.control().cancel();
+                    restoreAttackHit(client, silentAttackCapture);
+                    silentAttackCapture.attackTarget = null;
+                    silentAttackCapture.autoLavaCriticalEligible = false;
+                }
             }
-            if (publishActionPre(client, event.kind())) {
-                event.control().cancel();
-                return;
-            }
-            if (event.kind() == RuntimeEvents.Kind.USE
-                    && !automated
-                    && (Scaffold.cancelUseAction() || SilentAura.shouldSuppressUseAction(client))) {
-                event.control().cancel();
-                return;
-            }
-            beginAction(client, event.kind());
         } else {
             endAction(client, event.kind());
             publishActionPost(client, event.kind());
@@ -265,15 +290,14 @@ public final class RuntimeEventAdapter {
             Animations.onAttack();
             EntityHitResult replacement = CombatInputController.consumePendingAttackHit(client);
             if (replacement != null) {
-                capture.attackHit = client.hitResult;
-                capture.attackActive = true;
-                client.hitResult = replacement;
+                replaceAttackHit(client, capture, replacement);
             }
             if (client.hitResult instanceof EntityHitResult hit) {
                 Entity target = hit.getEntity();
                 SprintReset.INSTANCE.onAttack(target);
                 AutoTool.INSTANCE.onAttack(target);
-                AutoSword.onAttack(target);
+                // Displace qualified this exact knockback item before its yaw was sent.
+                if (!Displace.INSTANCE.isDispatching()) AutoSword.onAttack(target);
                 // Auto placement is committed from the END hook, after vanilla
                 // has dispatched ATTACK. Preserve the pre-hit critical sample:
                 // attack strength is reset synchronously by the packet path.
@@ -304,17 +328,28 @@ public final class RuntimeEventAdapter {
         }
     }
 
+    private static void replaceAttackHit(
+            Minecraft client, ActionCapture capture, EntityHitResult replacement) {
+        if (!capture.attackActive) {
+            capture.attackHit = client.hitResult;
+            capture.attackActive = true;
+        }
+        client.hitResult = replacement;
+    }
+
+    private static void restoreAttackHit(Minecraft client, ActionCapture capture) {
+        if (capture.attackActive) client.hitResult = capture.attackHit;
+        capture.attackActive = false;
+        capture.attackHit = null;
+    }
+
     private void endAction(Minecraft client, RuntimeEvents.Kind kind) {
         ActionCapture capture = actionCaptures.get(client);
         if (capture == null) return;
         if (kind == RuntimeEvents.Kind.ATTACK) {
             Entity attacked = capture.attackTarget;
             boolean autoLavaCriticalEligible = capture.autoLavaCriticalEligible;
-            if (capture.attackActive) {
-                client.hitResult = capture.attackHit;
-            }
-            capture.attackActive = false;
-            capture.attackHit = null;
+            restoreAttackHit(client, capture);
             capture.attackTarget = null;
             capture.autoLavaCriticalEligible = false;
             if (attacked != null) {

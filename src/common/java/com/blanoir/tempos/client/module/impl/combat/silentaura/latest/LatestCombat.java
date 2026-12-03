@@ -1,6 +1,7 @@
 package com.blanoir.tempos.client.module.impl.combat.silentaura.latest;
 
 import com.blanoir.tempos.client.manager.input.CombatInputController;
+import com.blanoir.tempos.client.module.impl.combat.Displace;
 import com.blanoir.tempos.client.module.impl.combat.HitSelect;
 import com.blanoir.tempos.client.module.impl.combat.critical.Critical;
 import com.blanoir.tempos.client.module.impl.combat.silentaura.SilentAuraAttackRay;
@@ -72,17 +73,35 @@ public final class LatestCombat {
         }
         if (!criticalAttack && charge + 1.0E-4 < nextCharge)
             return String.format(Locale.ROOT, "charge %.2f/%.2f", charge, nextCharge);
-        boolean attacked =
-                critical
-                        ? CombatInputController.attackTargetNow(client, ray.hit(), true)
-                        : Critical.INSTANCE.withoutSilentAuraCritical(
-                                () ->
-                                        CombatInputController.attackTargetNow(
-                                                client, ray.hit(), true));
-        if (!attacked) return "attack dispatch";
-        reset(client);
-        Animations.onAttack();
-        SilentAuraRuntime.onSuccessfulAttack(client, ray.target());
-        return "attack";
+        boolean attacked = Displace.INSTANCE.attackAura(client, ray.hit(), fresh -> {
+            // A displaced attack waits for a sent yaw; re-evaluate charge and Critical at dispatch.
+            if (Displace.INSTANCE.isDispatching()) {
+                prepare(client);
+                if (client.player.isUsingItem() || HitSelect.INSTANCE.shouldDelay(client, ray.target())) return false;
+                boolean forced = false;
+                if (critical) {
+                    if (Critical.INSTANCE.isAimingWindowActive()) return false;
+                    int earliest = CooldownPrediction.ticksUntilThreshold(
+                            charge, nextCharge, client.player.getCurrentItemAttackStrengthDelay());
+                    var gate = Critical.INSTANCE.gateAutomaticAttack(client, ray.target(), earliest);
+                    if (gate != Critical.AutomaticAttackGate.ALLOW && gate != Critical.AutomaticAttackGate.ATTACK)
+                        return false;
+                    forced = gate == Critical.AutomaticAttackGate.ATTACK;
+                }
+                if (!forced && charge + 1.0E-4 < nextCharge) return false;
+            }
+            boolean completed = critical
+                    ? CombatInputController.attackTargetNow(client, fresh, true)
+                    : Critical.INSTANCE.withoutSilentAuraCritical(
+                            () -> CombatInputController.attackTargetNow(client, fresh, true));
+            completed = Displace.INSTANCE.completedAttack(completed);
+            if (completed) {
+                reset(client);
+                Animations.onAttack();
+                SilentAuraRuntime.onSuccessfulAttack(client, ray.target());
+            }
+            return completed;
+        });
+        return attacked ? "attack" : "attack dispatch";
     }
 }

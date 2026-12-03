@@ -71,6 +71,13 @@ public final class Targeting {
     }
 
     public static boolean isValidTargetPlayer(Minecraft client, Player target) {
+        return isValidTargetPlayer(client, target, false, false)
+                && (!TEAM_CHECK_ENABLED.get() || !isSameTeam(client, target));
+    }
+
+    /** Module-specific visibility/team choices retain the common exclusion and player checks. */
+    public static boolean isValidTargetPlayer(
+            Minecraft client, Player target, boolean includeInvisible, boolean checkTeam) {
         var currentPlayer = client == null ? null : client.player;
         if (client == null || currentPlayer == null || target == null) {
             return false;
@@ -82,8 +89,8 @@ public final class Targeting {
                 && target.isAttackable()
                 && !target.isSpectator()
                 && !ignoreCheck.test(target)
-                && (!target.isInvisibleTo(currentPlayer) || hasExposedEquipment(target))
-                && (!TEAM_CHECK_ENABLED.get() || !isSameTeam(client, target));
+                && (includeInvisible || !target.isInvisibleTo(currentPlayer) || hasExposedEquipment(target))
+                && (!checkTeam || !isSameTeam(client, target));
     }
 
     private static boolean hasExposedEquipment(Player target) {

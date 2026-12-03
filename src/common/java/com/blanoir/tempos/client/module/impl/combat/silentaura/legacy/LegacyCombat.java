@@ -2,6 +2,7 @@ package com.blanoir.tempos.client.module.impl.combat.silentaura.legacy;
 
 import com.blanoir.tempos.client.manager.combat.ClickScheduler;
 import com.blanoir.tempos.client.manager.input.CombatInputController;
+import com.blanoir.tempos.client.module.impl.combat.Displace;
 import com.blanoir.tempos.client.module.impl.combat.HitSelect;
 import com.blanoir.tempos.client.module.impl.combat.critical.Critical;
 import com.blanoir.tempos.client.module.impl.combat.silentaura.SilentAuraAttackRay;
@@ -27,15 +28,24 @@ public final class LegacyCombat {
         if (client.player.isUsingItem()) return "using item";
         // Use the installed client's native attack -> swing path before its movement packet.
         // Selecting Legacy changes combat timing, never the wire protocol or packet order.
-        boolean attacked =
-                Critical.INSTANCE.withoutSilentAuraCritical(
-                        () -> CombatInputController.attackTargetNow(client, ray.hit(), true));
-        if (!attacked) return "attack dispatch";
-        CLICKS.clicked(System.nanoTime(), SilentAuraConfig.minCps(), SilentAuraConfig.maxCps());
-        LegacyBlock.afterAttack(client);
-        Animations.onAttack();
-        SilentAuraRuntime.onSuccessfulAttack(client, ray.target());
-        return "attack";
+        boolean attacked = Displace.INSTANCE.attackAura(client, ray.hit(), fresh -> {
+            if (Displace.INSTANCE.isDispatching()
+                    && (!CLICKS.ready(System.nanoTime()) || client.player.isUsingItem()
+                            || HitSelect.INSTANCE.shouldDelay(client, ray.target())
+                            || !LegacyBlock.beforeAttack(client))) return false;
+            boolean completed = Critical.INSTANCE.withoutSilentAuraCritical(
+                    () -> CombatInputController.attackTargetNow(client, fresh, true));
+            completed = Displace.INSTANCE.completedAttack(completed);
+            if (completed) {
+                CLICKS.clicked(System.nanoTime(), SilentAuraConfig.minCps(), SilentAuraConfig.maxCps(),
+                        SilentAuraConfig.clickRandomization());
+                LegacyBlock.afterAttack(client);
+                Animations.onAttack();
+                SilentAuraRuntime.onSuccessfulAttack(client, ray.target());
+            }
+            return completed;
+        });
+        return attacked ? "attack" : "attack dispatch";
     }
 
     public static void reset() {

@@ -1,0 +1,26 @@
+OpenSlinky AimAssist design reference
+
+Repository: https://github.com/yxzeroo/openslinky
+Reviewed revision: bc954c537f65d07662fab4f93cd414815885f020
+Review date: 2026-12-03
+
+The AimAssist Regular, Linear and Silent options adapt the control and
+parameter design of src/modules/combat/aim_assist.cpp and the timed drift
+described in src/util/random.hpp to Tempos's Java feature, targeting, input
+and rotation interfaces. The existing Tempos AimAssist modes remain separate.
+This is an adaptation, not a claim of identical behavior or verified parity
+with the original Slinky binary.
+
+The repository README describes the project as a reconstruction of a Slinky
+client for Minecraft 1.7.10 and 1.8.9. That description and its authorship
+claims have not been independently authenticated. No repository-level
+LICENSE, COPYING or NOTICE was found in the reviewed recursive source tree.
+This notice preserves provenance and does not infer or grant upstream rights.
+Tempos's project license and other component notices remain unchanged.
+
+Only aiming responsibilities are adapted. No original DLL, loader, injector,
+JNI/JVMTI hooks, authentication, telemetry, hardware identification, anti-debug
+code, remote services, bundled fonts or other original assets are included.
+Reference source and project code were not built or executed for this task.
+Compilation, in-game behavior and cross-version runtime compatibility remain
+unverified by this static-only adaptation.

@@ -34,10 +34,13 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+
 @ModuleInfo(
         category = ModuleCategory.COMBAT,
         description =
-                "Helps turn your camera toward a target within the selected range and field of view.")
+                "Helps aim toward a target within the selected range and field of view.")
 public final class AimAssist extends ClientFeature {
     public static final AimAssist INSTANCE = new AimAssist();
 
@@ -56,6 +59,10 @@ public final class AimAssist extends ClientFeature {
                     .option(Mode.LEGIT, "legit")
                     .option(Mode.CENTER, "center")
                     .option(Mode.CLOSEST, "closest")
+                    .option(Mode.REGULAR, "regular")
+                    .option(Mode.LINEAR, "linear")
+                    .option(Mode.SILENT, "silent")
+                    .option(Mode.PRECISION, "precision")
                     .build();
 
     private final BooleanSetting enabled =
@@ -82,17 +89,33 @@ public final class AimAssist extends ClientFeature {
                     .range(1.0D, 360.0D)
                     .build();
 
+    private final AssistSettings assistSettings = new AssistSettings();
+    private final AssistController assist = new AssistController(
+            this.assistSettings,
+            () -> this.enabled.get() && !CombatModuleCoordinator.automationSuspended(),
+            this::assistMode);
+    private final PrecisionAssist precision = new PrecisionAssist(
+            () -> this.enabled.get() && this.mode.get() == Mode.PRECISION
+                    && !CombatModuleCoordinator.automationSuspended());
+
     private AimAssist() {
         super("aimassist", "AimAssist");
     }
 
     public ModuleModel.Setting[] settings() {
-        return new ModuleModel.Setting[] {
-            this.mode.describe("mode", "Mode", this::setMode),
-            this.range.describe("range", "Range", .05D, this::setRange),
-            this.fov.describe("fov", "FOV", 1.0D, this::setFov),
-            this.smooth.describe("smooth", "Smooth", .01D, this::setSmooth)
-        };
+        ArrayList<Setting> settings = new ArrayList<>();
+        settings.add(this.mode.describe("mode", "Mode", this::setMode));
+        settings.add(this.range.describe("range", "Range", .05D, this::setRange)
+                .visibleWhen(this::legacyMode));
+        settings.add(this.fov.describe("fov", "FOV", 1.0D, this::setFov)
+                .visibleWhen(this::legacyMode));
+        settings.add(this.smooth.describe("smooth", "Smooth", .01D, this::setSmooth)
+                .visibleWhen(this::legacyMode));
+        settings.addAll(Arrays.asList(this.assistSettings.settings(
+                () -> assistMode() != null, () -> assistMode() == AssistDynamics.Mode.SILENT,
+                this.assist::reset)));
+        settings.addAll(Arrays.asList(this.precision.settings(() -> this.mode.get() == Mode.PRECISION)));
+        return settings.toArray(Setting[]::new);
     }
 
     @Override
@@ -101,12 +124,18 @@ public final class AimAssist extends ClientFeature {
                 this::isEnabled, (client, enabled) -> this.setEnabled(client, enabled));
         EventBus.FRAME.register("AimAssist.frame", this::frame);
         EventBus.CLIENT_CONTEXT_CHANGED.register("AimAssist.context", event -> clearLock());
+        this.assist.registerEvents();
+        this.precision.registerEvents();
     }
 
     /**
-     * Entire assist loop runs at render frequency.
+     * Legacy modes keep their render-frequency selection. Additional modes select on ticks.
      */
     private void frame(FrameEvent event) {
+        this.assist.frame(event);
+        if (!legacyMode()) {
+            return;
+        }
         boolean enabled = this.enabled.get() && !CombatModuleCoordinator.automationSuspended();
         Minecraft client = event.client();
         var currentPlayer = client == null ? null : client.player;
@@ -213,6 +242,8 @@ public final class AimAssist extends ClientFeature {
 
     public AimForecast forecastAttack(
             Minecraft client, Entity target, int ticksAhead, Vec3 futureEye) {
+        // The legacy smoothing forecast does not model independent rates, input budgets or leases.
+        if (!legacyMode()) return AimForecast.unavailable();
         if (client == null
                 || client.player == null
                 || client.level == null
@@ -239,6 +270,7 @@ public final class AimAssist extends ClientFeature {
                     case LEGIT -> null;
                     case CENTER -> AimGeometry.Mode.CENTER;
                     case CLOSEST -> AimGeometry.Mode.CLOSEST;
+                    default -> null;
                 });
     }
 
@@ -292,6 +324,7 @@ public final class AimAssist extends ClientFeature {
                     case LEGIT -> null;
                     case CENTER -> AimGeometry.Mode.CENTER;
                     case CLOSEST -> AimGeometry.Mode.CLOSEST;
+                    default -> null;
                 },
                 this.lockedEntityId,
                 this.lockedAimPoint);
@@ -312,6 +345,32 @@ public final class AimAssist extends ClientFeature {
         this.lockedAimPoint = null;
         this.centerPoints.reset();
         this.closestPoints.reset();
+        this.assist.reset();
+        this.precision.reset();
+    }
+
+    /** Used only by the native manual-attack bridge; never performs an attack. */
+    public EntityHitResult silentAttackHit(Minecraft client) {
+        return this.mode.get() == Mode.PRECISION
+                ? this.precision.silentAttackHit(client) : this.assist.silentAttackHit(client);
+    }
+
+    /** The source Displace interaction asks Precision to reacquire directly after its offset. */
+    public void resumeAfterDisplace() {
+        if (this.enabled.get() && this.mode.get() == Mode.PRECISION) this.precision.requestSnap();
+    }
+
+    private boolean legacyMode() {
+        return this.mode.get() == Mode.LEGIT || this.mode.get() == Mode.CENTER || this.mode.get() == Mode.CLOSEST;
+    }
+
+    private AssistDynamics.Mode assistMode() {
+        return switch (this.mode.get()) {
+            case REGULAR -> AssistDynamics.Mode.REGULAR;
+            case LINEAR -> AssistDynamics.Mode.LINEAR;
+            case SILENT -> AssistDynamics.Mode.SILENT;
+            default -> null;
+        };
     }
 
     public String mode() {
@@ -329,21 +388,14 @@ public final class AimAssist extends ClientFeature {
     }
 
     public int showStatus(Minecraft client) {
-        double range = this.range.get();
-        double smooth = this.smooth.get();
-        double fov = this.fov.get();
         ClientChat.send(
                 client,
                 "AimAssist: "
                         + statusText()
                         + ", mode: "
                         + mode()
-                        + ", range: "
-                        + NumberText.compactDouble(range)
-                        + ", smooth: "
-                        + NumberText.compactDouble(smooth)
-                        + ", fov: "
-                        + NumberText.compactDouble(fov)
+                        + ", "
+                        + settingsText()
                         + ". Usage: .tempos aimassist <enable|disable|range [smooth]|fov>");
 
         return 1;
@@ -364,12 +416,8 @@ public final class AimAssist extends ClientFeature {
                 client,
                 "AimAssist "
                         + statusText()
-                        + ". Range: "
-                        + NumberText.compactDouble(this.range.get())
-                        + ", smooth: "
-                        + NumberText.compactDouble(this.smooth.get())
-                        + ", fov: "
-                        + NumberText.compactDouble(this.fov.get())
+                        + ". "
+                        + settingsText()
                         + ".");
 
         return 1;
@@ -420,10 +468,30 @@ public final class AimAssist extends ClientFeature {
         return enabled ? "enabled" : "disabled";
     }
 
+    private String settingsText() {
+        if (this.mode.get() == Mode.PRECISION) return this.precision.status();
+        if (assistMode() != null) {
+            return "range: " + NumberText.compactDouble(this.assistSettings.minimumRange())
+                    + "-" + NumberText.compactDouble(this.assistSettings.maximumRange())
+                    + ", FOV (full angle): " + NumberText.compactDouble(this.assistSettings.minimumHalfFov() * 2)
+                    + "-" + NumberText.compactDouble(this.assistSettings.maximumHalfFov() * 2)
+                    + ", horizontal speed: " + NumberText.compactDouble(this.assistSettings.horizontalSpeed.get())
+                    + ", vertical speed: " + NumberText.compactDouble(this.assistSettings.verticalSpeed.get())
+                    + (assistMode() == AssistDynamics.Mode.SILENT ? " (Silent minimum: 5)" : "");
+        }
+        return "range: " + NumberText.compactDouble(this.range.get())
+                + ", smooth: " + NumberText.compactDouble(this.smooth.get())
+                + ", fov: " + NumberText.compactDouble(this.fov.get());
+    }
+
     private enum Mode {
         LEGIT,
         CENTER,
-        CLOSEST
+        CLOSEST,
+        REGULAR,
+        LINEAR,
+        SILENT,
+        PRECISION
     }
 
     @Override

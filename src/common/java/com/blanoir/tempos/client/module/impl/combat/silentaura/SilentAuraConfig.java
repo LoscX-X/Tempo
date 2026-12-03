@@ -6,10 +6,12 @@ import com.blanoir.tempos.client.config.settings.IntSetting;
 import com.blanoir.tempos.client.config.settings.ModeSetting;
 import com.blanoir.tempos.client.config.settings.StringSetting;
 import com.blanoir.tempos.client.manager.targeting.Targeting;
+import com.blanoir.tempos.client.manager.input.click.ClickTiming;
 import com.blanoir.tempos.client.module.framework.ModuleModel;
 import com.blanoir.tempos.client.module.framework.SettingFactory;
 import com.blanoir.tempos.client.module.impl.combat.SilentAura;
 import com.blanoir.tempos.client.module.impl.combat.silentaura.legacy.LegacyBlock;
+import com.blanoir.tempos.client.module.impl.combat.silentaura.legacy.LegacyCombat;
 import com.blanoir.tempos.client.utils.prediction.MotionPrediction;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -41,6 +43,14 @@ public final class SilentAuraConfig {
                     .build();
     private static final DoubleSetting MIN_CPS = decimal("silentaura.minCps", 10D, 1D, 20D);
     private static final DoubleSetting MAX_CPS = decimal("silentaura.maxCps", 14D, 1D, 20D);
+    private static final ModeSetting<ClickTiming.Mode> CLICK_RANDOMIZATION =
+            new ModeSetting.Builder<ClickTiming.Mode>()
+                    .name("silentaura.clickRandomization")
+                    .defaultValue(ClickTiming.Mode.EXTRA_PLUS)
+                    .option(ClickTiming.Mode.NORMAL, "normal")
+                    .option(ClickTiming.Mode.EXTRA, "extra")
+                    .option(ClickTiming.Mode.EXTRA_PLUS, "extra+")
+                    .build();
     private static final DoubleSetting RANGE = decimal("silentaura.range", 3.7D, 1.0D, 6.0D);
     private static final BooleanSetting THROUGH_BLOCKS = bool("silentaura.throughBlocks", false);
     private static final BooleanSetting PRE_AIM_THROUGH_WALLS =
@@ -210,6 +220,11 @@ public final class SilentAuraConfig {
                     .visibleWhen(SilentAuraConfig::block),
             MIN_CPS.describeRange("cps", "Clicks per second", MAX_CPS, .1, SilentAura::setCps)
                     .visibleWhen(SilentAuraConfig::legacyCombat),
+            CLICK_RANDOMIZATION.describe("click_randomization", "Click randomization", (client, value) -> {
+                if (!CLICK_RANDOMIZATION.tryDeserialize(value)) return 0;
+                LegacyCombat.reset();
+                return 1;
+            }).visibleWhen(SilentAuraConfig::legacyCombat),
             RANGE.describe("range", "Attack range", .05, SilentAura::setRange),
             THROUGH_BLOCKS.describe(
                     "through_blocks", "Through blocks", SilentAura::setThroughBlocks),
@@ -495,9 +510,14 @@ public final class SilentAuraConfig {
         return MAX_CPS.get();
     }
 
+    public static ClickTiming.Mode clickRandomization() {
+        return CLICK_RANDOMIZATION.get();
+    }
+
     public static void cps(double min, double max) {
         MIN_CPS.set(Math.min(min, max));
         MAX_CPS.set(Math.max(min, max));
+        LegacyCombat.reset();
     }
 
     public static void enabled(boolean value) {

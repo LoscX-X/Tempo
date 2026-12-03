@@ -6,6 +6,7 @@ import com.blanoir.tempos.client.module.impl.combat.AutoBlock;
 import com.blanoir.tempos.client.module.impl.combat.AutoClicker;
 import com.blanoir.tempos.client.module.impl.combat.AutoMace;
 import com.blanoir.tempos.client.module.impl.combat.AutoSpear;
+import com.blanoir.tempos.client.module.impl.combat.Displace;
 import com.blanoir.tempos.client.module.impl.combat.HitSelect;
 import com.blanoir.tempos.client.module.impl.combat.Misplace;
 import com.blanoir.tempos.client.module.impl.combat.Reach;
@@ -92,6 +93,7 @@ public final class ModuleCatalog {
         ModuleRegistry.add(Reach.INSTANCE.toDescriptor());
         ModuleRegistry.add(Misplace.INSTANCE.toDescriptor());
         ModuleRegistry.add(HitSelect.INSTANCE.toDescriptor());
+        ModuleRegistry.add(Displace.INSTANCE.toDescriptor());
         ModuleRegistry.add(SprintReset.INSTANCE.toDescriptor());
         ModuleRegistry.add(SilentAura.INSTANCE.toDescriptor());
         if (CushionAura.available()) ModuleRegistry.add(CushionAura.INSTANCE.toDescriptor());

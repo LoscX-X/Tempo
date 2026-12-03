@@ -70,6 +70,7 @@ public final class AutoClicker extends ClientFeature {
     private BlockPos block;
     private long breakAt;
     private final ClickJitter clickJitter = new ClickJitter();
+    private boolean submittingClick;
 
     private AutoClicker() {
         super("autoclicker", "AutoClicker");
@@ -134,7 +135,7 @@ public final class AutoClicker extends ClientFeature {
         }
         resetSag(client);
         if (cadence.poll(now, true, minCps.get(), maxCps.get(), randomization.get())) {
-            CombatInputController.click(client, client.options.keyAttack);
+            click(client);
             if (jitter.get()) clickJitter.clicked();
         }
         if (jitter.get()) clickJitter.frame(client.player, client.options.sensitivity().get());
@@ -166,10 +167,23 @@ public final class AutoClicker extends ClientFeature {
             return;
         }
         client.options.keyUse.setDown(false);
-        CombatInputController.click(client, client.options.keyAttack);
+        click(client);
         this.sagBlockTicks = this.sagBlockTicksSetting.get();
         this.sagUnblockTicks = this.sagUnblockTicksSetting.get();
         client.options.keyUse.setDown(true);
+    }
+
+    /** Identifies this module's synchronous input callback without treating physical clicks as automatic. */
+    public boolean isSubmittingClick() { return submittingClick; }
+
+    private void click(Minecraft client) {
+        if (Displace.INSTANCE.interceptAutoClick(client)) return;
+        submittingClick = true;
+        try {
+            CombatInputController.click(client, client.options.keyAttack);
+        } finally {
+            submittingClick = false;
+        }
     }
 
     private void resetCycle(Minecraft client) {

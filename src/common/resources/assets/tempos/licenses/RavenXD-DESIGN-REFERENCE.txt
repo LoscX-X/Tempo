@@ -1,0 +1,33 @@
+RavenXD AimAssist design reference
+
+Repository: https://github.com/Open-Raven/RavenXD
+Reviewed revision: dda29028a430e18e7fe1e713aa450b993da24945
+Review date: 2026-12-03
+
+The Tempos AimAssist Precision mode adapts the AimAssist behavior and settings
+from src/main/java/openraven/ravenxd/module/combat/AimAssistModule.java and its
+direct mathematical, item-filtering and targeting dependencies. Relevant
+shared settings such as closest-point blending and sensitivity-step yaw
+jitter are represented in the mode's own configuration.
+
+The Displace feature also adapts the directional-offset and ledge-side design
+from module/combat/DisplaceModule.java and util/WorldUtils.dropSide, including
+the AimAssist snap and automatic-attack integration responsibilities. Tempos
+uses its own rotation lease, actual-send observations, native attack callbacks
+and world overlay. It does not import RavenXD's global PacketQueue/Blink,
+fixed hold-tick state or OpenGL immediate-mode arrow renderer.
+
+The implementation uses Tempos's Java feature, input, targeting and rotation
+interfaces. The upstream package, module identity, client lifecycle, mixins,
+script subsystem, IRC/network services and assets are not imported. This
+notice preserves the design's provenance despite the use of Tempos names.
+
+Original client and project code were not built, tested or executed for this
+task. Source-level correspondence does not establish in-game or cross-version
+behavioral equivalence. Source defects and necessary modern game interface
+adaptations are recorded separately in the local development notes.
+
+No repository-level LICENSE or COPYING was found in the reviewed source tree.
+No license grant or upstream authorship authentication is inferred from a
+publicly readable repository. Tempos's own license and other component
+notices remain unchanged; this provenance notice grants no additional rights.

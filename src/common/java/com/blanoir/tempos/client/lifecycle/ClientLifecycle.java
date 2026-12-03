@@ -19,6 +19,7 @@ import com.blanoir.tempos.client.module.impl.combat.AutoBlock;
 import com.blanoir.tempos.client.module.impl.combat.AutoClicker;
 import com.blanoir.tempos.client.module.impl.combat.AutoMace;
 import com.blanoir.tempos.client.module.impl.combat.AutoSpear;
+import com.blanoir.tempos.client.module.impl.combat.Displace;
 import com.blanoir.tempos.client.module.impl.combat.HitSelect;
 import com.blanoir.tempos.client.module.impl.combat.Misplace;
 import com.blanoir.tempos.client.module.impl.combat.Reach;
@@ -116,6 +117,7 @@ final class ClientLifecycle {
         CheckPremium.INSTANCE.registerEvents();
         CombatInputController.init();
         HitSelect.INSTANCE.registerEvents();
+        Displace.INSTANCE.registerEvents();
         AntiBot.INSTANCE.registerEvents();
         AntiNick.INSTANCE.setShuffledNamesCheck(() -> NicknameShuffle.isEnabled());
         AntiNick.INSTANCE.registerEvents();
@@ -252,6 +254,7 @@ final class ClientLifecycle {
                 () -> CushionAura.INSTANCE.shutdown(client),
                 () -> CusionRun.INSTANCE.shutdown(client),
                 () -> AntiFireball.INSTANCE.reset(client),
+                () -> Displace.INSTANCE.reset(client),
                 () -> AntiAFK.INSTANCE.reset(client),
                 () -> RotationManager.reset(),
                 () -> Freecam.INSTANCE.reset(client),

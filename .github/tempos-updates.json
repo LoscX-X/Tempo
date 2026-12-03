@@ -1112,6 +1112,37 @@
           "text": "修复 1.8 格挡样式未使用挥刀进度的问题；SilentAura Legacy 默认随本地攻击播放动画，保留 Confirmed hits only 选项。Legacy 与 AutoBlock 的挥动速度改为完整周期变速，连续触发只保留一个续动作，减少动作重置和积压，并在切槽或切换会话时清理旧动画。"
         }
       ]
+    },
+    {
+      "id": "2026-12-03-02",
+      "summary": "Tempos 2.0.1.0 正式版更新",
+      "changes": [
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "AimAssist 新增 Regular、Linear、Silent 三种模式，支持独立双轴速度、范围与视野区间，以及 Advanced 中的插值预测、连续扰动、命中盒修正、目标切换和操作条件；保留原有三种模式及配置。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "AimAssist 新增 Precision 模式，支持双轴同步转向、100 速度直接锁定、最近点混合与灵敏度格点扰动；Advanced 可设置静默瞄准、目标类型、点击与挖掘条件及武器类别。新增静默模式接入原生手动攻击，攻击范围保持原版。"
+        },
+        {
+          "type": "fix",
+          "scope": "client",
+          "text": "TextGUI 的 Style 下拉框改用原客户端名称，Flux、Sigma、Astolfo 不再显示版本号或仓库前缀；保留已有配置和样式效果。"
+        },
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "新增 Displace，可在手动点击、AutoClicker 和 SilentAura 攻击时偏转击退方向，支持 Left、Right、Random、Void 及方向箭头；Advanced 可设置击退物品限制、攻击替换、受伤时间、最低蓄力、角度扰动和移动方向修正。默认关闭，原版攻击距离与原生攻击流程保留。"
+        },
+        {
+          "type": "fix",
+          "scope": "client",
+          "text": "SilentAura Legacy 新增 Click randomization：Normal、Extra、Extra+，默认 Extra+，接入连续节奏漂移、短连击和偶发停顿；修正短暂停顿后追补过期点击的问题。实际攻击仍沿原生 tick 时序执行。"
+        }
+      ]
     }
   ]
 }

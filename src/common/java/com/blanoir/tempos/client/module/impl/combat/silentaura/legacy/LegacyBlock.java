@@ -8,6 +8,7 @@ import com.blanoir.tempos.client.manager.lease.RotationLease;
 import com.blanoir.tempos.client.manager.placement.PlacementCoordinator;
 import com.blanoir.tempos.client.manager.rotation.RotationManager;
 import com.blanoir.tempos.client.manager.rotation.SilentPacketRotation;
+import com.blanoir.tempos.client.module.impl.combat.Displace;
 import com.blanoir.tempos.client.module.impl.combat.silentaura.*;
 import com.blanoir.tempos.client.lifecycle.ClientReady;
 import com.blanoir.tempos.client.render.animation.Animations;
@@ -203,6 +204,7 @@ public final class LegacyBlock {
 
     private static void block(Minecraft client) {
         if (!refresh(client)) return;
+        if (Displace.INSTANCE.holdsAuraAttack()) return;
         int tick = SilentAuraCombat.tickId();
         if (tick == releasedTick) return;
         if (attackPending() && tick <= attackReadyTick + 2) return;
