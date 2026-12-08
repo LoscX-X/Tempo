@@ -13,7 +13,7 @@ import net.minecraft.world.phys.*;
 
 import java.util.*;
 
-/** Minecraft 26.4-pre-2 observations for the portable Molang bindings. */
+/** Minecraft 26.4 observations for the portable Molang bindings. */
 final class YsmObservations {
     private final java.util.function.Consumer<String> diagnostic;
 

@@ -5,7 +5,7 @@ import com.blanoir.tempos.loader.mapping.TargetMethod;
 
 import java.util.List;
 
-/** Optional Sodium targets for Minecraft 26.4-pre-2; missing targets do not become startup requirements. */
+/** Optional Sodium targets for Minecraft 26.4; missing targets do not become startup requirements. */
 public final class SodiumMappings {
     private SodiumMappings() {}
 

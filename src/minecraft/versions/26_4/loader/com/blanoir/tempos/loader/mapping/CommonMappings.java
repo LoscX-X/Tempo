@@ -6,7 +6,7 @@ import com.blanoir.tempos.loader.YsmHooks;
 
 import java.util.List;
 
-/** Exact logical-to-runtime targets for Minecraft 26.4-pre-2 release. */
+/** Exact logical-to-runtime targets for Minecraft 26.4 release. */
 public final class CommonMappings {
     private CommonMappings() {}
 

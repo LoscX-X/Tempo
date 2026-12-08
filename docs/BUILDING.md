@@ -1,6 +1,6 @@
 # 构建与更新
 
-在仓库根目录运行 PowerShell。当前构建目标为 Minecraft **26.1.2、26.2、26.3、26.4-pre-2**。NeoForge 对应验证版本为 **26.1.2.122、26.2.0.88、26.3.0.90**；26.4 目前仅支持此预发布版。
+在仓库根目录运行 PowerShell。当前构建目标为 Minecraft **26.1.2、26.2、26.3、26.4**。NeoForge 对应验证版本为 **26.1.2.122、26.2.0.88、26.3.0.90**；26.4 支持正式版，旧预发布版不再作为当前构建目标。
 
 仓库默认主分支为 `latest`，现代版本的自动打包使用该分支；Minecraft 1.8.9 使用独立的 `legacy/1.8.9` 分支。
 
@@ -89,7 +89,7 @@ Get-Item .\build\dist\tempos.exe | Select-Object FullName, LastWriteTime, Length
 
 # 局部修改只跑相关检查
 .\gradlew.bat verifyYsmCore verifyYsmRenderSetup '-Pminecraft_version=26.3'
-.\gradlew.bat check '-Pminecraft_version=26.4-pre-2'
+.\gradlew.bat check '-Pminecraft_version=26.4'
 .\gradlew.bat verifyYsmCore '-Pysm_test_model=C:\Models\example.ysm'
 .\gradlew.bat verifyParameterArchive verifySettingsPersistence verifyModuleControls
 .\gradlew.bat verifyPortableParameters

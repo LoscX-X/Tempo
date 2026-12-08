@@ -99,7 +99,7 @@ public final class MinecraftClientAccess {
 
     public static void rebuildLevelRenderer(Minecraft client) {
         if (client != null && client.level != null) {
-            // 26.4-pre-2 owns terrain invalidation in LevelExtractor. allChanged()
+            // 26.4 owns terrain invalidation in LevelExtractor. allChanged()
             // rebuilds its SectionUpdateTracker with every section dirty and
             // defers compiled-geometry invalidation to the next extract pass.
             client.levelExtractor.allChanged();
@@ -181,7 +181,7 @@ public final class MinecraftClientAccess {
             net.minecraft.client.player.LocalPlayer player,
             net.minecraft.world.InteractionHand hand,
             boolean visible) {
-        // 26.4-pre-2's use-item packet triggers server animation; Punch is an attack action.
+        // 26.4's use-item packet triggers server animation; Punch is an attack action.
         if (visible) player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), false);
     }
 

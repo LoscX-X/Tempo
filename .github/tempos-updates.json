@@ -1143,6 +1143,22 @@
           "text": "SilentAura Legacy 新增 Click randomization：Normal、Extra、Extra+，默认 Extra+，接入连续节奏漂移、短连击和偶发停顿；修正短暂停顿后追补过期点击的问题。实际攻击仍沿原生 tick 时序执行。"
         }
       ]
+    },
+    {
+      "id": "2026-12-09-01",
+      "summary": "Tempos 2.1.0.0 正式版与 Minecraft 26.4 适配",
+      "changes": [
+        {
+          "type": "feat",
+          "scope": "client",
+          "text": "Minecraft 26.4 支持更新至正式版，构建目标、加载器版本识别与 YSM 适配元数据同步更新；旧快照和预发布版不再作为当前 26.4 目标。"
+        },
+        {
+          "type": "chore",
+          "scope": "client",
+          "text": "Strafe 暂不开放 AI 模式，保留 Legit、Legit2 两种可选模式。"
+        }
+      ]
     }
   ]
 }
